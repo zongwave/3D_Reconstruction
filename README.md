@@ -1,4 +1,3 @@
-[TOC]
 # code usage
 #### 仅有图像，运行COLMAP获取camera poses，同时处理出.json
 一步到位，缺点是仅支持single-camera,另外camera_model可能要根据输入图像的特点更换
