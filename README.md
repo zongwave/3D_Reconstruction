@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 [TOC]
 # Train instant-ngp
 0. Prepare environment and dependencies as 'https://github.com/NVlabs/instant-ngp'
