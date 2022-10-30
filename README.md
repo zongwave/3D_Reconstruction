@@ -157,11 +157,6 @@ Ensure 'transforms_test.json' of mipnerf is in SCENE folder.
 
 # Utils code usage
 #### Only images, run COLMAP to obtain camera poses and 'transforms.json' file
-=======
-# code usage
-#### 仅有图像，运行COLMAP获取camera poses，同时处理出.json
-一步到位，缺点是仅支持single-camera,另外camera_model可能要根据输入图像的特点更换
->>>>>>> f42977f826c3f00be68c304db35a83f3138bed9d
 ```
 python utils/colmap2nerf.py --colmap_matcher exhaustive --run_colmap --aabb_scale 16 --colmap_camera_model PINHOLE
 ```
