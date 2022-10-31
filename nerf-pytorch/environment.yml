@@ -1,0 +1,19 @@
+# To run: conda env create -f environment.yml
+name: nerf_pytorch
+channels:
+  - anaconda
+  - pytorch
+dependencies:
+        #  - python=3.8
+  - pip
+  - pip:
+      - imageio
+      - tqdm
+      - imageio-ffmpeg
+      - matplotlib
+      - configargparse
+      - tensorboard>=2.0
+      - opencv-python
+      - torch==1.11.0
+  - torchvision>=0.9.1
+  - cudatoolkit=11.3
