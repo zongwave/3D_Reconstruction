@@ -1,21 +1,22 @@
 [TOC]
 
-# Parametric encoding Pytorch-nerf
-### integrate instant-ngp's multi-resolution hash parametric encoding
+# Parametric Hash Encoding for Pytorch-nerf
+ ## integrate instant-ngp's multi-resolution hash encoding
+ https://github.com/yashbhalgat/HashNeRF-pytorch
 
-### Prepare environment
+## Prepare environment
  ```
  conda env create -f environment.yml
  ```
-### Train
-    1. Hash parametric encoding
-    ```
+## Train
+   ### 1. Hash parametric encoding
+    
     python run_nerf.py --config configs/chair.txt --finest_res 512 --log2_hashmap_size 19 --lrate 0.01 --lrate_decay 10 --i_embed 1
-    ```
-    2. Default positional encoding
-    ```
+    
+   ### 2. Default positional encoding
+    
     python run_nerf.py --config configs/chair.txt --finest_res 512 --log2_hashmap_size 19 --lrate 0.01 --lrate_decay 10 --i_embed 0
-    ```
+    
 
 # Train instant-ngp
 0. Prepare environment and dependencies as 'https://github.com/NVlabs/instant-ngp'
