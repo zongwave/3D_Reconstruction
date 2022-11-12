@@ -15,7 +15,7 @@
     
    ### 2. Default positional encoding
     
-    python run_nerf.py --config configs/chair.txt --finest_res 512 --log2_hashmap_size 19 --lrate 0.01 --lrate_decay 10 --i_embed 0
+    python run_nerf.py --config configs/chair.txt --lrate 0.01 --lrate_decay 10 --i_embed 0
     
 
 # Train instant-ngp

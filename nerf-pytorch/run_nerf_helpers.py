@@ -49,7 +49,7 @@ class Embedder:
 def get_embedder(multires, args, i=0):
     if i == -1:
         return nn.Identity(), 3
-    elif i == 0:
+    elif i==0:
         embed_kwargs = {
                     'include_input' : True,
                     'input_dims' : 3,
@@ -57,20 +57,19 @@ def get_embedder(multires, args, i=0):
                     'num_freqs' : multires,
                     'log_sampling' : True,
                     'periodic_fns' : [torch.sin, torch.cos],
-
         }
+
         embedder_obj = Embedder(**embed_kwargs)
         embed = lambda x, eo=embedder_obj : eo.embed(x)
         out_dim = embedder_obj.out_dim
-    elif i == 1:
+    elif i==1:
         embed = HashEmbedder(bounding_box=args.bounding_box, \
                             log2_hashmap_size=args.log2_hashmap_size, \
                             finest_resolution=args.finest_res)
         out_dim = embed.out_dim
-    elif i == 2:
+    elif i==2:
         embed = SHEncoder()
         out_dim = embed.out_dim
-
     return embed, out_dim
 
 
@@ -157,6 +156,8 @@ class NeRF(nn.Module):
         idx_alpha_linear = 2 * self.D + 6
         self.alpha_linear.weight.data = torch.from_numpy(np.transpose(weights[idx_alpha_linear]))
         self.alpha_linear.bias.data = torch.from_numpy(np.transpose(weights[idx_alpha_linear+1]))
+
+
 # Small NeRF for Hash embeddings
 class NeRFHash(nn.Module):
     def __init__(self,
@@ -167,13 +168,12 @@ class NeRFHash(nn.Module):
                  hidden_dim_color=64,
                  input_ch=3, input_ch_views=3,
                  ):
-
         super(NeRFHash, self).__init__()
 
         self.input_ch = input_ch
         self.input_ch_views = input_ch_views
 
-        #sigma network
+        # sigma network
         self.num_layers = num_layers
         self.hidden_dim = hidden_dim
         self.geo_feat_dim = geo_feat_dim
@@ -206,7 +206,7 @@ class NeRFHash(nn.Module):
                 in_dim = hidden_dim
 
             if l == num_layers_color - 1:
-                out_dim = 3 # rgb
+                out_dim = 3 # 3 rgb
             else:
                 out_dim = hidden_dim
 
@@ -233,6 +233,7 @@ class NeRFHash(nn.Module):
             if l != self.num_layers_color - 1:
                 h = F.relu(h, inplace=True)
 
+        # color = torch.sigmoid(h)
         color = h
         outputs = torch.cat([color, sigma.unsqueeze(dim=-1)], -1)
 
