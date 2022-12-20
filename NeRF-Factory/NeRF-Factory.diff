@@ -1,0 +1,99 @@
+diff --git a/configs/mipnerf360/360_v2.gin b/configs/mipnerf360/360_v2.gin
+index 4e7804b..334a5f0 100644
+--- a/configs/mipnerf360/360_v2.gin
++++ b/configs/mipnerf360/360_v2.gin
+@@ -12,10 +12,10 @@ run.max_steps = 1000000
+ run.log_every_n_steps = 100
+ 
+ LitData.load_radii = True
+-LitData.batch_size = 4096
++LitData.batch_size = 3072 
+ LitData.chunk = 4096
+ LitData.use_pixel_centers = True
+-LitData.epoch_size = 250000
++LitData.epoch_size = 300000
+ 
+ 
+ LitDataNeRF360V2.near = 0.1
+@@ -23,4 +23,4 @@ LitDataNeRF360V2.far = 1e6
+ 
+ MipNeRF360.opaque_background = True
+ 
+-run.grad_max_norm = 0.001
+\ No newline at end of file
++run.grad_max_norm = 0.001
+diff --git a/nerf_factory.yml b/nerf_factory.yml
+index b541249..5a326dc 100644
+--- a/nerf_factory.yml
++++ b/nerf_factory.yml
+@@ -2,6 +2,8 @@ name: base
+ channels:
+   - pytorch
+   - nvidia
++  - conda-forge
++  - usgs-astrogeology
+   - defaults
+ dependencies:
+   - _libgcc_mutex=0.1=main
+diff --git a/src/data/interface.py b/src/data/interface.py
+index 6a8454c..077c1dd 100644
+--- a/src/data/interface.py
++++ b/src/data/interface.py
+@@ -28,7 +28,7 @@ class LitData(pl.LightningDataModule):
+         datadir: str,
+         batch_size: int = 4096,
+         chunk: int = 1024 * 32,
+-        num_workers: int = 16,
++        num_workers: int = 6,
+         ndc_coord: bool = False,
+         batch_sampler: str = "all_images_wo_replace",
+         eval_test_only: bool = True,
+@@ -232,7 +232,7 @@ class LitData(pl.LightningDataModule):
+             dataset=self.train_dset,
+             batch_sampler=sampler,
+             num_workers=self.num_workers,
+-            pin_memory=True,
++            pin_memory=False,
+             shuffle=False,
+             persistent_workers=True,
+         )
+@@ -252,7 +252,7 @@ class LitData(pl.LightningDataModule):
+             batch_size=self.chunk,
+             sampler=sampler,
+             num_workers=self.num_workers,
+-            pin_memory=True,
++            pin_memory=False,
+             shuffle=False,
+             persistent_workers=True,
+         )
+@@ -272,7 +272,7 @@ class LitData(pl.LightningDataModule):
+             batch_size=self.chunk,
+             sampler=sampler,
+             num_workers=self.num_workers,
+-            pin_memory=True,
++            pin_memory=False,
+             shuffle=False,
+             persistent_workers=True,
+         )
+@@ -292,7 +292,7 @@ class LitData(pl.LightningDataModule):
+             batch_size=self.chunk,
+             sampler=sampler,
+             num_workers=self.num_workers,
+-            pin_memory=True,
++            pin_memory=False,
+             shuffle=False,
+             persistent_workers=True,
+         )
+diff --git a/src/model/mipnerf360/model.py b/src/model/mipnerf360/model.py
+index 64ef42a..7f661de 100644
+--- a/src/model/mipnerf360/model.py
++++ b/src/model/mipnerf360/model.py
+@@ -369,7 +369,7 @@ class MipNeRF360(nn.Module):
+ class LitMipNeRF360(LitModel):
+     def __init__(
+         self,
+-        lr_init: float = 2.0e-3,
++        lr_init: float = 2.666667e-3,
+         lr_final: float = 2.0e-5,
+         lr_delay_steps: int = 512,
+         lr_delay_mult: float = 0.01,
