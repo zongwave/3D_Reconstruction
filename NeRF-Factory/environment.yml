@@ -1,0 +1,30 @@
+# To run: conda env create -f environment.yml
+name: nerf_factory
+channels:
+  - anaconda
+  - pytorch
+dependencies:
+  - python=3.8
+  - pip
+  - pip:
+      - imageio
+      - tqdm
+      - requests
+      - configargparse
+      - scikit-image
+      - imageio-ffmpeg
+      - piqa
+      - wandb
+      - torch-scatter
+      - pytorch_lightning
+      - opencv-python
+      - gin-config
+      - gdown
+      - ninja
+      - functorch
+      - torch==1.11.0
+      - torch_efficient_distloss
+  - pytorch==1.11.0
+  - torchvision==0.12.0
+  - torchaudio==0.11.0
+  - cudatoolkit=11.3
