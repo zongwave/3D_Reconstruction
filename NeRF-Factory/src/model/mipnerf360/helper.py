@@ -69,6 +69,7 @@ def contract(mean, cov, is_train=True):
 
 # Verified
 def lift_and_diagonalize(means, covs, basis):
+    """Project `mean` and `cov` onto basis and diagonalize the projected cov."""
     fn_mean = means @ basis
     fn_cov_diag = torch.sum(basis[None, None, ...] * (covs @ basis), dim=-2)
     return fn_mean, fn_cov_diag
@@ -76,6 +77,17 @@ def lift_and_diagonalize(means, covs, basis):
 
 # Verified
 def integrated_pos_enc(mean, var, min_deg, max_deg):
+    """Encode `x` with sinusoids scaled by 2^[min_deg, max_deg).
+
+    Args:
+      mean: tensor, the mean coordinates to be encoded
+      var: tensor, the variance of the coordinates to be encoded.
+      min_deg: int, the min degree of the encoding.
+      max_deg: int, the max degree of the encoding.
+
+    Returns:
+      encoded: jnp.ndarray, encoded variables.
+    """
     scales = 2 ** torch.arange(min_deg, max_deg).type_as(mean)
     shape = list(mean.shape[:-1]) + [
         -1,
@@ -91,6 +103,7 @@ def integrated_pos_enc(mean, var, min_deg, max_deg):
 
 # Verified
 def pos_enc(x, min_deg, max_deg, append_identity):
+    """The positional encoding used by the original NeRF paper."""
     scales = 2 ** torch.arange(min_deg, max_deg).type_as(x)
     xb = torch.reshape((x[..., None, :] * scales[:, None]), x.shape[:-1] + (-1,))
     four_feat = torch.sin(torch.cat([xb, xb + 0.5 * np.pi], dim=-1))
@@ -107,6 +120,24 @@ def expected_sin(mean, var):
 
 # Verified
 def searchsorted(a, v):
+    """Find indices where v should be inserted into a to maintain order.
+
+    This behaves like jnp.searchsorted (its second output is the same as
+    jnp.searchsorted's output if all elements of v are in [a[0], a[-1]]) but is
+    faster because it wastes memory to save some compute.
+
+    Args:
+      a: tensor, the sorted reference points that we are scanning to see where v
+        should lie.
+      v: tensor, the query points that we are pretending to insert into a. Does
+        not need to be sorted. All but the last dimensions should match or expand
+        to those of a, the last dimension can differ.
+
+    Returns:
+      (idx_lo, idx_hi), where a[idx_lo] <= v < a[idx_hi], unless v is out of the
+      range [a[0], a[-1]] in which case idx_lo and idx_hi are both the first or
+      last index of a.
+    """
     i = torch.arange(a.shape[-1], device=a.device)
     v_ge_a = v[..., None, :] >= a[..., :, None]
     idx_lo = torch.where(v_ge_a, i[..., :, None], i[..., :1, None]).max(dim=-2).values
@@ -115,7 +146,7 @@ def searchsorted(a, v):
 
 
 def inner_outer(t0, t1, y1):
-
+    """Construct inner and outer measures on (t1, y1) for t0."""
     cy1 = torch.cat([torch.zeros_like(y1[..., :1]), torch.cumsum(y1, dim=-1)], dim=-1)
     idx_lo, idx_hi = searchsorted(t1, t0)
 
@@ -134,12 +165,14 @@ def inner_outer(t0, t1, y1):
 
 # Verified
 def lossfun_outer(t, w, t_env, w_env):
+    """The proposal weight should be an upper envelope on the nerf weight."""
     _, w_outer = inner_outer(t, t_env, w_env)
     return torch.clip(w - w_outer, min=0) ** 2 / (w + eps)
 
 
 # Verified
 def lossfun_distortion(t, w):
+    """Compute iint w[i] w[j] |t[i] - t[j]| di dj."""
     ut = (t[..., 1:] + t[..., :-1]) / 2
     dut = torch.abs(ut[..., :, None] - ut[..., None, :])
     loss_inter = torch.sum(w * torch.sum(w[..., None, :] * dut, dim=-1), dim=-1)
@@ -151,6 +184,7 @@ def lossfun_distortion(t, w):
 
 # Verified
 def max_dilate(t, w, dilation, domain):
+    """Dilate (via max-pooling) a non-negative step function."""
     t0 = t[..., :-1] - dilation
     t1 = t[..., 1:] + dilation
     t_dilate = torch.sort(torch.cat([t, t0, t1], dim=-1), dim=-1).values
@@ -167,6 +201,20 @@ def max_dilate(t, w, dilation, domain):
 
 
 def construct_ray_warps(t_near, t_far):
+    """Construct a bijection between metric distances and normalized distances.
+
+    See the text around Equation 11 in https://arxiv.org/abs/2111.12077 for a
+    detailed explanation.
+
+    Args:
+      t_near: a tensor of near-plane distances.
+      t_far: a tensor of far-plane distances.
+
+    Returns:
+      t_to_s: a function that maps distances to normalized distances in [0, 1].
+      s_to_t: the inverse of t_to_s.
+    """
+    #print(f"construct_ray_warps, near:{t_near}, far:{t_far}")
     s_near, s_far = 1 / t_near, 1 / t_far
     t_to_s = lambda t: (1 / t - s_near) / (s_far - s_near)
     s_to_t = lambda s: 1 / (s * s_far + (1 - s) * s_near)
@@ -175,17 +223,24 @@ def construct_ray_warps(t_near, t_far):
 
 # Verified
 def weight_to_pdf(t, w):
+    """Turn a vector of weights that sums to 1 into a PDF that integrates to 1."""
     return w.squeeze(-1) / torch.clip(t[..., 1:] - t[..., :-1], min=eps)
 
 
 # Verified
 def pdf_to_weight(t, p):
+    """Turn a PDF that integrates to 1 into a vector of weights that sums to 1."""
     return p * (t[..., 1:] - t[..., :-1])
 
 
 # Verified
 def max_dilate_weights(t, w, dilation, domain, renormalize):
+    """Dilate (via max-pooling) a set of weights."""
+    #print(f"max_dilate_weights t_distance shape:{t.shape}")
+    #print(f"max_dilate_weights weight shape:{w.shape}")
     p = weight_to_pdf(t, w)
+
+    #print(f"max_dilate_weights pdf shape:{p.shape}")
     t_dilate, p_dilate = max_dilate(t, p, dilation, domain)
     w_dilate = pdf_to_weight(t_dilate, p_dilate)
     if renormalize:
@@ -195,6 +250,20 @@ def max_dilate_weights(t, w, dilation, domain, renormalize):
 
 # Verified
 def integrate_weights(w):
+    """Compute the cumulative sum of w, assuming all weight vectors sum to 1.
+
+    The output's size on the last dimension is one greater than that of the input,
+    because we're computing the integral corresponding to the endpoints of a step
+    function, not the integral of the interior/bin values.
+
+    Args:
+      w: Tensor, which will be integrated along the last axis. This is assumed to
+        sum to 1 along the last axis, and this function will (silently) break if
+        that is not the case.
+
+    Returns:
+      cw0: Tensor, the integral of w, where cw0[..., 0] = 0 and cw0[..., -1] = 1
+    """
     cumsum = torch.cumsum(w[..., :-1], dim=-1)
     cw = cumsum.clip(max=1.0)
     shape = cw.shape[:-1] + (1,)
@@ -225,6 +294,7 @@ def sorted_interp(x, xp, fp):
 
 # Verified
 def invert_cdf(u, t, w_logits):
+    """Invert the CDF defined by (t, w) at the points specified by u in [0, 1)."""
     w = F.softmax(w_logits, dim=-1)
     cw = integrate_weights(w)
     t_new = sorted_interp(u, cw, t)
@@ -233,6 +303,7 @@ def invert_cdf(u, t, w_logits):
 
 # Verified
 def compute_alpha_weights(density, tdist, dirs, opaque_background=False):
+    """Helper function for computing alpha compositing weights."""
     t_delta = tdist[..., 1:] - tdist[..., :-1]
     delta = t_delta * torch.norm(dirs[..., None, :], dim=-1)
     density_delta = density * delta
@@ -265,6 +336,21 @@ def compute_alpha_weights(density, tdist, dirs, opaque_background=False):
 def volumetric_rendering(
     rgbs, weights, tdist, bg_rgbs, t_far, compute_extras, extras=None
 ):
+    """Volumetric Rendering Function.
+
+    Args:
+      rgbs: jnp.ndarray(float32), color, [batch_size, num_samples, 3]
+      weights: jnp.ndarray(float32), weights, [batch_size, num_samples].
+      tdist: jnp.ndarray(float32), [batch_size, num_samples].
+      bg_rgbs: jnp.ndarray(float32), the color(s) to use for the background.
+      t_far: jnp.ndarray(float32), [batch_size, 1], the distance of the far plane.
+      compute_extras: bool, if True, compute extra quantities besides color.
+      extras: dict, a set of values along rays to render by alpha compositing.
+
+    Returns:
+      rendering: a dict containing an rgb image of size [batch_size, 3], and other
+        visualizations if compute_extras=True.
+    """
     rendering = {}
 
     acc = weights.sum(dim=-1)
@@ -277,8 +363,29 @@ def volumetric_rendering(
 
 # Verified
 def cast_rays(t_vals, origins, directions, radii, ray_shape, diag=True):
+    """Cast rays (cone- or cylinder-shaped) and featurize sections of it.
+
+    Args:
+      tdist: float array, the "fencepost" distances along the ray.
+      origins: float array, the ray origin coordinates.
+      directions: float array, the ray direction vectors.
+      radii: float array, the radii (base radii for cones) of the rays.
+      ray_shape: string, the shape of the ray, must be 'cone' or 'cylinder'.
+      diag: boolean, whether or not the covariance matrices should be diagonal.
+
+    Returns:
+      a tuple of arrays of means and covariances.
+    """
     t0 = t_vals[..., :-1]
     t1 = t_vals[..., 1:]
+
+    #print(f"cast rays t_vals shape:{t_vals.shape}")
+    #print(f"cast rays t0 shape:{t0.shape}, t1 shape:{t1.shape}")
+    #print(f"cast rays t0:{t0}, t1:{t1}")
+    #print(f"cast rays origins shape:{origins.shape}, directions shape:{directions.shape}")
+    #print(f"cast rays origins:{origins}")
+    #print(f"cast rays directions:{directions}")
+
     if ray_shape == "cone":
         gaussian_fn = conical_frustum_to_gaussian
     elif ray_shape == "cylinder":
@@ -292,7 +399,23 @@ def cast_rays(t_vals, origins, directions, radii, ray_shape, diag=True):
 
 # Verified
 def conical_frustum_to_gaussian(d, t0, t1, radius, diag):
+    """Approximate a conical frustum as a Gaussian distribution (mean+cov).
 
+    Assumes the ray is originating from the origin, and base_radius is the
+    radius at dist=1. Doesn't assume `d` is normalized.
+
+    Args:
+      d: jnp.float32 3-vector, the axis of the cone
+      t0: float, the starting distance of the frustum.
+      t1: float, the ending distance of the frustum.
+      base_radius: float, the scale of the radius as a function of distance.
+      diag: boolean, whether or the Gaussian will be diagonal or full-covariance.
+      stable: boolean, whether or not to use the stable computation described in
+        the paper (setting this to False will cause catastrophic failure).
+
+    Returns:
+      a Gaussian (mean and covariance).
+    """
     mu = (t0 + t1) / 2
     hw = (t1 - t0) / 2
     t_mean = mu + (2 * mu * hw**2) / (3 * mu**2 + hw**2).clip(min=eps)
@@ -306,7 +429,21 @@ def conical_frustum_to_gaussian(d, t0, t1, radius, diag):
 
 # Verified
 def cylinder_to_gaussian(d, t0, t1, radius, diag):
+    """Approximate a cylinder as a Gaussian distribution (mean+cov).
 
+    Assumes the ray is originating from the origin, and radius is the
+    radius. Does not renormalize `d`.
+
+    Args:
+      d: jnp.float32 3-vector, the axis of the cylinder
+      t0: float, the starting distance of the cylinder.
+      t1: float, the ending distance of the cylinder.
+      radius: float, the radius of the cylinder
+      diag: boolean, whether or the Gaussian will be diagonal or full-covariance.
+
+    Returns:
+      a Gaussian (mean and covariance).
+    """
     t_mean = (t0 + t1) / 2
     r_var = radius**2 / 4
     t_var = (t1 - t0) ** 2 / 12
@@ -316,8 +453,13 @@ def cylinder_to_gaussian(d, t0, t1, radius, diag):
 
 # Verified
 def lift_gaussian(d, t_mean, t_var, r_var, diag):
+    """Lift a Gaussian defined along a ray to 3D coordinates."""
 
     mean = d[..., None, :] * t_mean[..., None]
+
+    #print(f"lift_gaussian mean shape:{mean.shape}")
+    #print(f"lift_gaussian t_mean shape:{t_mean.shape}")
+    #print(f"lift_gaussian d shape:{d.shape}")
 
     d_mag_sq = torch.sum(d**2, dim=-1, keepdim=True)
     d_mag_sq = d_mag_sq.clip(min=1e-10)
@@ -348,6 +490,28 @@ def sample(
     single_jitter=False,
     deterministic_center=False,
 ):
+    """Piecewise-Constant PDF sampling from a step function.
+
+    Args:
+        rng: random number generator (or None for `linspace` sampling).
+        t: [..., num_bins + 1], bin endpoint coordinates (must be sorted)
+        w_logits: [..., num_bins], logits corresponding to bin weights
+        num_samples: int, the number of samples.
+        single_jitter: bool, if True, jitter every sample along each ray by the same
+        amount in the inverse CDF. Otherwise, jitter each sample independently.
+        deterministic_center: bool, if False, when `rng` is None return samples that
+        linspace the entire PDF. If True, skip the front and back of the linspace
+        so that the centers of each PDF interval are returned.
+
+    Returns:
+    t_samples: jnp.ndarray(float32), [batch_size, num_samples].
+    """
+
+    #print(f"sample t shape:{t.shape}, w_logits shape:{w_logits.shape}")
+    #print(f"sample t:{t}, w_logits:{w_logits}")
+
+    #print(f"num_samples:{num_samples}, randomized:{randomized}, single_jitter:{single_jitter}")
+
     if not randomized:
         if deterministic_center:
             pad = 1 / (2 * num_samples)
@@ -378,6 +542,20 @@ def sample_intervals(
     single_jitter=False,
     domain=(-torch.inf, torch.inf),
 ):
+    """Sample *intervals* (rather than points) from a step function.
+
+    Args:
+        rng: random number generator (or None for `linspace` sampling).
+        t: [..., num_bins + 1], bin endpoint coordinates (must be sorted)
+        w_logits: [..., num_bins], logits corresponding to bin weights
+        num_samples: int, the number of intervals to sample.
+        single_jitter: bool, if True, jitter every sample along each ray by the same
+        amount in the inverse CDF. Otherwise, jitter each sample independently.
+        domain: (minval, maxval), the range of valid values for `t`.
+
+    Returns:
+        t_samples: jnp.ndarray(float32), [batch_size, num_samples].
+    """
     centers = sample(
         randomized,
         t,
@@ -529,3 +707,4 @@ def generate_basis(base_shape, angular_tesselation, remove_symmetries=True, eps=
 
     basis = verts[:, ::-1].copy()
     return torch.from_numpy(basis.T).to(dtype=torch.float32)
+
