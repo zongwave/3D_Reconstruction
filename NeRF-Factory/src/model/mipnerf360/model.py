@@ -425,7 +425,12 @@ class MipNeRF360(nn.Module):
             ray_history.append(ray_results)
             renderings.append(rendering)
 
-        return renderings, ray_history, time_stats
+            tv_loss = 0
+            # add Total Variation loss
+            if self.enable_hash_encode:
+                tv_loss = self.hash_encoder.total_variation_loss()
+
+        return renderings, ray_history, tv_loss, time_stats
 
 
 class LitMipNeRF360(LitModel):
@@ -461,7 +466,7 @@ class LitMipNeRF360(LitModel):
         train_frac = self.global_step / max_steps
         #print(f"training step max_steps:{max_steps}, global_step:{self.global_step}, train_frac:{train_frac}")
 
-        rendered_results, ray_history, time_stats = self.model(
+        rendered_results, ray_history, tv_loss, time_stats = self.model(
             batch, train_frac, True, True, self.near, self.far
         )
         t_train = time.time() - time0
@@ -478,6 +483,7 @@ class LitMipNeRF360(LitModel):
         )
         loss = loss + self.interlevel_loss(ray_history) * self.interlevel_loss_mult
         loss = loss + self.distortion_loss(ray_history) * self.distortion_loss_mult
+        loss = loss + tv_loss
         time_stats["calculate_loss"] = time.time() - time0
 
         psnr = helper.mse2psnr(rgbloss)
@@ -512,7 +518,7 @@ class LitMipNeRF360(LitModel):
 
         max_steps = self.trainer.max_steps
         train_frac = self.global_step / max_steps
-        rendered_results, ray_history, time_stats = self.model(
+        rendered_results, ray_history, tv_loss, time_stats = self.model(
             batch, train_frac, False, False, self.near, self.far
         )
         rgb = rendered_results[-1]["rgb"]

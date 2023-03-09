@@ -7,6 +7,7 @@ import pdb
 
 from src.model.mipnerf360.frustum_sampling import get_frustum_indices
 from src.model.mipnerf360.frustum_sampling import frustum_axis_to_vector
+from src.model.mipnerf360.frustum_sampling import hash
 
 class HashEmbedder(nn.Module):
     def __init__(self, n_levels=16, n_features_per_level=3,\
@@ -15,8 +16,8 @@ class HashEmbedder(nn.Module):
         self.n_levels = n_levels
         self.n_features_per_level = n_features_per_level
         self.log2_hashmap_size = log2_hashmap_size
-        self.base_resolution = torch.tensor(base_resolution)
-        self.finest_resolution = torch.tensor(finest_resolution)
+        self.base_resolution = torch.tensor(base_resolution, device='cuda')
+        self.finest_resolution = torch.tensor(finest_resolution, device='cuda')
         self.out_dim = self.n_levels * self.n_features_per_level
 
         self.b = torch.exp((torch.log(self.finest_resolution)-torch.log(self.base_resolution))/(n_levels-1))
@@ -25,9 +26,21 @@ class HashEmbedder(nn.Module):
                                         self.n_features_per_level) for i in range(n_levels)])
         # custom uniform initialization
         for i in range(n_levels):
-            nn.init.uniform_(self.embeddings[i].weight, a=-0.0001, b=0.0001)
-            # self.embeddings[i].weight.data.zero_()
-        
+            #nn.init.uniform_(self.embeddings[i].weight, a=-0.0001, b=0.0001)
+            self.init_weight(i)
+
+
+    def init_weight(self, level):
+
+        PI = 3.1415926
+        hashmap_size = 2**self.log2_hashmap_size
+
+        self.embeddings[level].weight.data[..., 0].copy_(torch.linspace(0, 1, hashmap_size))
+        self.embeddings[level].weight.data[..., 1].copy_(torch.linspace(-PI / 2, PI / 2, int(hashmap_size)))
+        self.embeddings[level].weight.data[..., 2].copy_(torch.linspace(-PI, PI, int(hashmap_size)))
+
+        return
+
 
     def trilinear_interp(self, frustum_axis, frustum_min_axis, frustum_max_axis, frustum_embedds):
         '''
@@ -77,6 +90,44 @@ class HashEmbedder(nn.Module):
             sdists_embedded_all.append(sdists_embedded)
 
         return torch.cat(sdists_embedded_all, dim=-1), dirs_embedded[:, -1, :]
+
+
+    def total_variation_loss(self):
+
+        tv_loss = 0
+        for level in range(self.n_levels):
+            # Get resolution
+            b = torch.exp((torch.log(self.finest_resolution) - torch.log(self.base_resolution)) / (self.n_levels-1))
+            resolution = torch.tensor(torch.floor(self.base_resolution * b**level)).int()
+
+            # frustum size to apply TV loss
+            min_frustum_size = self.base_resolution - 1
+            max_frustum_size = 50 # can be tuned
+
+            if min_frustum_size > max_frustum_size:
+                print("ALERT! min frustum size greater than max!")
+                pdb.set_trace()
+            frustum_size = torch.floor(torch.clip(resolution/10.0, min_frustum_size, max_frustum_size)).int()
+
+            print(f"cube_size:{frustum_size}, resolution:{resolution}, min_cube_size:{min_frustum_size}, max_cube_size:{max_frustum_size}")
+
+            # Sample cuboid
+            min_axis = torch.randint(0, resolution-frustum_size, (3,))
+            idx = min_axis + torch.stack([torch.arange(frustum_size+1) for _ in range(3)], dim=-1)
+            frustum_indices = torch.stack(torch.meshgrid(idx[:,0], idx[:,1], idx[:,2]), dim=-1).to(resolution.device)
+
+            hashed_indices = hash(frustum_indices, self.log2_hashmap_size)
+            print(f"hashed_indices.shape:{hashed_indices.shape}, hashed_indices:{hashed_indices}")
+            frustum_embeddings = self.embeddings[level](hashed_indices)
+
+            # Compute loss
+            tv_x = torch.pow(frustum_embeddings[1:,:,:,:] - frustum_embeddings[:-1,:,:,:], 2).sum()
+            tv_y = torch.pow(frustum_embeddings[:,1:,:,:] - frustum_embeddings[:,:-1,:,:], 2).sum()
+            tv_z = torch.pow(frustum_embeddings[:,:,1:,:] - frustum_embeddings[:,:,:-1,:], 2).sum()
+
+            tv_loss += (tv_x + tv_y + tv_z) / frustum_size
+
+        return tv_loss
 
 
 class SHEncoder(nn.Module):
