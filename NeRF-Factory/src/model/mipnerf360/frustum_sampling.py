@@ -3,9 +3,10 @@ import numpy as np
 
 import matplotlib.pyplot as plt
 
+
 PI = 3.1415926
 
-def hash(coords, log2_hashmap_size):
+def hash(coords, log2_map_size):
     '''
     coords: this function can process upto 7 dim coordinates
     log2T:  logarithm of T w.r.t 2
@@ -16,11 +17,17 @@ def hash(coords, log2_hashmap_size):
     for i in range(coords.shape[-1]):
         xor_result ^= coords[..., i]*primes[i]
 
-    return torch.tensor((1<<log2_hashmap_size)-1).to(xor_result.device) & xor_result
+    return torch.tensor((1<<log2_map_size)-1).to(xor_result.device) & xor_result
+
+
+def linearize_index(frustum_indices, index_size):
+    # [dists, lats, lons]
+    linear_indices = frustum_indices[..., 0] * index_size * index_size + frustum_indices[..., 1] * index_size + frustum_indices[..., 2]
+
+    return linear_indices
 
 
 def vector_to_geographic_coord(dirs):
-    #print(f"dirs shape:{dirs.shape}, dirs:{dirs}")
     x = dirs[:, 0]
     y = dirs[:, 1]
     z = dirs[:, 2]
@@ -31,18 +38,24 @@ def vector_to_geographic_coord(dirs):
 
 
 def frustum_axis_to_vector(frustum_axis):
+    #[dists, latitude, longitude]
     dists = frustum_axis[..., 0]
     latitude = frustum_axis[..., 1]
     longitude = frustum_axis[..., 2]
     dirs = torch.stack([torch.cos(latitude) * torch.cos(longitude), torch.sin(latitude), torch.cos(latitude) * torch.sin(longitude)], dim=2)
 
+    #print(f"dists shape:{dists.shape}")
+    #print(f"dirs shape:{dirs.shape}")
     return dists, dirs
 
 
-def get_frustum_indices(dists, dirs, dist_resolution, dir_resolution, log2_hashmap_size):
+def get_frustum_indices(dists, dirs, dist_resolution, dir_resolution, log2_map_size):
 
     if not torch.all(dists <= 1.0) or not torch.all(dists >= 0.0):
         dists = torch.clamp(dists, min=0.0, max=1.0)
+
+    max_index = 2**log2_map_size - 1
+    #print(f"================ get frustum indices dist_res:{dist_resolution}, dir_res:{dir_resolution}, map_size:{max_index}")
 
     ray_count = dists.shape[0]
     sample_count = dists.shape[1]
@@ -53,16 +66,21 @@ def get_frustum_indices(dists, dirs, dist_resolution, dir_resolution, log2_hashm
     frustum_max_dists = frustum_min_dists + torch.tensor(1.0) * dist_step
 
     lats, lons = vector_to_geographic_coord(dirs)
-    dir_step = 2 * PI / dir_resolution
-    lats_indices = torch.floor((lats + PI / 2) / dir_step).int()
-    lons_indices = torch.floor((lons + PI) / dir_step).int()
+    lat_step = PI / dir_resolution
+    lats_indices = torch.floor((lats + PI / 2) / lat_step).int()
+    lon_step = 2 * PI / dir_resolution
+
+    #print(f"lat step degree:{lat_step * 180 / PI}, lat step:{lat_step}")
+    #print(f"lon step degree:{lon_step * 180 / PI}, lon step:{lon_step}")
+
+    lons_indices = torch.floor((lons + PI) / lon_step).int()
     lats_indices = lats_indices.expand(sample_count, ray_count).T
     lons_indices = lons_indices.expand(sample_count, ray_count).T
 
-    frustum_min_lats = lats_indices * dir_step - PI / 2
-    frustum_max_lats = frustum_min_lats + torch.tensor(1.0) * dir_step
-    frustum_min_lons = lons_indices * dir_step - PI
-    frustum_max_lons = frustum_min_lons + torch.tensor(1.0) * dir_step
+    frustum_min_lats = lats_indices * lat_step - PI / 2
+    frustum_max_lats = frustum_min_lats + torch.tensor(1.0) * lat_step
+    frustum_min_lons = lons_indices * lon_step - PI
+    frustum_max_lons = frustum_min_lons + torch.tensor(1.0) * lon_step
 
     frustum_axis = torch.stack([dists, lats.expand(sample_count, ray_count).T, lons.expand(sample_count, ray_count).T], dim=2)
 
@@ -71,80 +89,88 @@ def get_frustum_indices(dists, dirs, dist_resolution, dir_resolution, log2_hashm
     frustum_1 = torch.stack([frustum_min_dists, frustum_min_lats, frustum_max_lons], dim=2)
     frustum_2 = torch.stack([frustum_max_dists, frustum_max_lats, frustum_min_lons], dim=2)
 
-    frustum_indices = torch.stack([dists_indices, lats_indices, lons_indices], dim=2)
+    dists_indices = (dists_indices * max_index / dist_resolution).int()
+    lats_indices = (lats_indices * max_index / dir_resolution).int()
+    lons_indices = (lons_indices * max_index / dir_resolution).int()
 
+    frustum_indices = torch.stack([dists_indices, lats_indices, lons_indices], dim=2)
     frustum_flat = torch.reshape(frustum_indices, [-1, frustum_indices.shape[-1]])
     frustum_indices = frustum_flat.unsqueeze(1) + torch.tensor([[[i,j,k] for i in [0, 1] for j in [0, 1] for k in [0, 1]]], device=dists.device)
 
-    hashed_frustum_indices = hash(frustum_indices, log2_hashmap_size)
+    #print(f"frustum indices shape:{frustum_indices.shape}, frustum_indices:{frustum_indices}")
 
-    return frustum_axis, frustum_min, frustum_max, frustum_1, frustum_2, hashed_frustum_indices
+    linear_frustum_indices = linearize_index(frustum_indices, max_index + 1)
+
+    return frustum_axis, frustum_min, frustum_max, frustum_1, frustum_2, frustum_indices, linear_frustum_indices
 
 
-def draw_frustum(frustum_axis, frustum_min, frustum_max, frustum_0, frustum_1):
+def draw_rays(rays_dists, rays_dirs):
 
-    device = frustum_min.device
+    fig, ax = plt.subplots()
+    ax = plt.axes(projection='3d')
+    ax.set(xlabel='x', ylabel='y', zlabel='z')
 
-    print(f"frustum min shape:{frustum_min.shape}")
-    print(f"frustum max shape:{frustum_max.shape}")
+    for i in range(rays_dirs.shape[0]):
+        rays_3d = rays_dirs[i][..., None, :] * rays_dists[i][..., None]
+        rays_3d = rays_3d.detach()
 
-    frustum_dists = frustum_axis[..., 0]
-    frustum_lats = frustum_axis[..., 1]
-    frustum_lons = frustum_axis[..., 2]
-    frustum_dirs = torch.stack([torch.cos(frustum_lats) * torch.cos(frustum_lons), torch.sin(frustum_lats), torch.cos(frustum_lats) * torch.sin(frustum_lons)], dim=2)
-    frustum_axis = frustum_dirs[..., :] * frustum_dists[..., None]
+        if i == 0:
+            color = 'red'
+            label=f'ray axis #{i}'
+        else:
+            color = plt.cm.Set1(i % rays_dirs.shape[0] + 1)
+            label=f'#{i} embeddings ray'
 
-    frustum_dists = frustum_0[..., 0]
-    frustum_lats = frustum_0[..., 1]
-    frustum_lons = frustum_0[..., 2]
-    frustum_dirs = torch.stack([torch.cos(frustum_lats) * torch.cos(frustum_lons), torch.sin(frustum_lats), torch.cos(frustum_lats) * torch.sin(frustum_lons)], dim=2)
-    frustum_0_axis = frustum_dirs[..., :] * frustum_dists[..., None]
-
-    frustum_dists = frustum_1[..., 0]
-    frustum_lats = frustum_1[..., 1]
-    frustum_lons = frustum_1[..., 2]
-    frustum_dirs = torch.stack([torch.cos(frustum_lats) * torch.cos(frustum_lons), torch.sin(frustum_lats), torch.cos(frustum_lats) * torch.sin(frustum_lons)], dim=2)
-    frustum_1_axis = frustum_dirs[..., :] * frustum_dists[..., None]
-
-    frustum_dists = frustum_min[..., 0]
-    frustum_lats = frustum_min[..., 1]
-    frustum_lons = frustum_min[..., 2]
-    frustum_dirs = torch.stack([torch.cos(frustum_lats) * torch.cos(frustum_lons), torch.sin(frustum_lats), torch.cos(frustum_lats) * torch.sin(frustum_lons)], dim=2)
-    frustum_min_axis = frustum_dirs[..., :] * frustum_dists[..., None]
-
-    frustum_dists = frustum_max[..., 0]
-    frustum_lats = frustum_max[..., 1]
-    frustum_lons = frustum_max[..., 2]
-    frustum_dirs = torch.stack([torch.cos(frustum_lats) * torch.cos(frustum_lons), torch.sin(frustum_lats), torch.cos(frustum_lats) * torch.sin(frustum_lons)], dim=2)
-    frustum_max_axis = frustum_dirs[..., :] * frustum_dists[..., None]
-
-    print(f"frustum lats shape:{frustum_lats.shape}")
-    print(f"frustum lons shape:{frustum_lons.shape}")
-    print(f"frustum dir shape:{frustum_dirs.shape}")
-    print(f"frustum dists shape:{frustum_dists.shape}")
-
-    fig1 = plt.figure()
-    ax1 = plt.axes(projection='3d')
-    ax1.set_title('frustum multi-scale sampling')
-
-    ax1.scatter3D(frustum_min_axis[...,0].to('cpu'), frustum_min_axis[...,1].to('cpu'), frustum_min_axis[...,2].to('cpu'), s=2, color='lightgreen', label='frustum min')
-    ax1.scatter3D(frustum_0_axis[...,0].to('cpu'), frustum_0_axis[...,1].to('cpu'), frustum_0_axis[...,2].to('cpu'), s=2, color='springgreen', label='frustum 0')
-    ax1.scatter3D(frustum_1_axis[...,0].to('cpu'), frustum_1_axis[...,1].to('cpu'), frustum_1_axis[...,2].to('cpu'), s=2, color='mediumseagreen', label='frustum 1')
-    ax1.scatter3D(frustum_max_axis[...,0].to('cpu'), frustum_max_axis[...,1].to('cpu'), frustum_max_axis[...,2].to('cpu'), s=2, color='darkgreen', label='frustum max')
-
-    ax1.scatter3D(frustum_axis[...,0].to('cpu'), frustum_axis[...,1].to('cpu'), frustum_axis[...,2].to('cpu'), s=2, color='r', label='frustum axis')
-
-    ax1.set(xlabel='x', ylabel='y', zlabel='z')
+        ax.set_title('ray sampling')
+        ax.scatter3D(rays_3d[..., :, 0].to('cpu'), rays_3d[..., :, 1].to('cpu'), rays_3d[..., :, 2].to('cpu'), s=2, color=color, label=label)
+        ax.legend()
 
     plt.show()
 
 
-def load_test_set(num_cuda_devices, file=1):
+def draw_rays_boundary(rays_dists, rays_dirs):
+
+    fig, ax = plt.subplots()
+    ax = plt.axes(projection='3d')
+    ax.set(xlabel='x', ylabel='y', zlabel='z')
+
+    for i in range(rays_dirs.shape[0]):
+        rays_3d = rays_dirs[i][..., None, :] * rays_dists[i][..., None]
+        rays_3d = rays_3d.detach()
+
+        color = plt.cm.Set1(i % rays_dirs.shape[0] + 1)
+
+        ax.set_title('ray sampling')
+        ax.scatter3D(rays_3d[0, :, 0].to('cpu'), rays_3d[0, :, 1].to('cpu'), rays_3d[0, :, 2].to('cpu'), s=2, color='red', label=f'ray axis #{i}')
+        ax.scatter3D(rays_3d[1:, :, 0].to('cpu'), rays_3d[1:, :, 1].to('cpu'), rays_3d[1:, :, 2].to('cpu'), s=2, color=color, label=f'ray boundary #{i}')
+        ax.legend()
+
+    plt.show()
+
+
+def draw_frustum(frustum_axis):
+
+    device = frustum_axis.device
+
+    frustum_dists = frustum_axis[..., 0]
+    frustum_lats = frustum_axis[..., 1]
+    frustum_lons = frustum_axis[..., 2]
+
+    frustum_dirs = torch.stack([torch.cos(frustum_lats) * torch.cos(frustum_lons), torch.sin(frustum_lats), torch.cos(frustum_lats) * torch.sin(frustum_lons)], dim=2)
+
+    draw_rays_boundary(frustum_dists, frustum_dirs[..., -1])
+
+
+def load_test_set(num_ray_count, num_sample_count, num_cuda_devices, file=0):
 
     if num_cuda_devices:
         device='cuda'
     else:
         device='cpu'
+
+    pos_ray_start = 0
+    num_ray_step = 2
+    pos_ray_end = pos_ray_start + num_ray_count * num_ray_step
 
     if file:
         s_dists = torch.load("./data/test/rays_sdist.pth", map_location=torch.device(device))
@@ -152,7 +178,7 @@ def load_test_set(num_cuda_devices, file=1):
         rays_o = torch.load("./data/test/rays_o.pth", map_location=torch.device(device))
         rays_d = torch.load("./data/test/rays_d.pth", map_location=torch.device(device))
     else:
-        s_dists = torch.tensor([[0.0208, 0.0514, 0.0820, 0.1123, 0.1427, 0.1730, 0.2033, 0.2337, 0.2640,
+        s_dists = torch.Tensor([[0.0208, 0.0514, 0.0820, 0.1123, 0.1427, 0.1730, 0.2033, 0.2337, 0.2640,
          0.2943, 0.3245, 0.3548, 0.3851, 0.4153, 0.4455, 0.4757, 0.5059, 0.5361,
          0.5663, 0.5964, 0.6266, 0.6571, 0.6876, 0.7182, 0.7487, 0.7793, 0.8098,
          0.8403, 0.8707, 0.9011, 0.9314, 0.9631, 0.9960],
@@ -215,9 +241,9 @@ def load_test_set(num_cuda_devices, file=1):
         [0.0252, 0.0559, 0.0866, 0.1173, 0.1480, 0.1787, 0.2094, 0.2401, 0.2708,
          0.3015, 0.3321, 0.3628, 0.3934, 0.4241, 0.4547, 0.4854, 0.5160, 0.5466,
          0.5772, 0.6078, 0.6384, 0.6689, 0.6995, 0.7301, 0.7606, 0.7911, 0.8216,
-         0.8521, 0.8825, 0.9129, 0.9431, 0.9774, 1.0000]])
+         0.8521, 0.8825, 0.9129, 0.9431, 0.9774, 1.0000]]).to(device)
 
-        t_dists = torch.tensor([[1.0212e-01, 1.0542e-01, 1.0893e-01, 1.1265e-01, 1.1664e-01, 1.2092e-01,
+        t_dists = torch.Tensor([[1.0212e-01, 1.0542e-01, 1.0893e-01, 1.1265e-01, 1.1664e-01, 1.2092e-01,
          1.2552e-01, 1.3049e-01, 1.3586e-01, 1.4170e-01, 1.4805e-01, 1.5499e-01,
          1.6262e-01, 1.7103e-01, 1.8035e-01, 1.9075e-01, 2.0241e-01, 2.1557e-01,
          2.3055e-01, 2.4777e-01, 2.6783e-01, 2.9160e-01, 3.2014e-01, 3.5486e-01,
@@ -312,9 +338,9 @@ def load_test_set(num_cuda_devices, file=1):
          1.6487e-01, 1.7364e-01, 1.8339e-01, 1.9431e-01, 2.0660e-01, 2.2055e-01,
          2.3651e-01, 2.5495e-01, 2.7651e-01, 3.0205e-01, 3.3278e-01, 3.7045e-01,
          4.1770e-01, 4.7871e-01, 5.6052e-01, 6.7595e-01, 8.5110e-01, 1.1484e+00,
-         1.7574e+00, 4.4205e+00, 1.0000e+06]])
+         1.7574e+00, 4.4205e+00, 1.0000e+06]]).to(device)
 
-        rays_o = torch.tensor([[-0.8137, -0.4249,  0.4107],
+        rays_o = torch.Tensor([[-0.8137, -0.4249,  0.4107],
         [-0.6810, -0.4987,  0.4471],
         [-0.5762, -0.5004,  0.5808],
         [ 0.5348, -0.6106,  0.5878],
@@ -329,9 +355,9 @@ def load_test_set(num_cuda_devices, file=1):
         [-0.5183, -0.2229, -0.8659],
         [ 0.3999, -0.6175,  0.7596],
         [ 0.7906, -0.2366,  0.3202],
-        [ 0.8184, -0.2605,  0.1703]])
+        [ 0.8184, -0.2605,  0.1703]]).to(device)
 
-        rays_d = torch.tensor([[ 0.3568,  0.6985, -0.6203],
+        rays_d = torch.Tensor([[ 0.3568,  0.6985, -0.6203],
         [ 0.3502,  0.6733, -0.6511],
         [ 0.8715,  0.3923, -0.2943],
         [ 0.0133,  0.6482, -0.7614],
@@ -346,14 +372,21 @@ def load_test_set(num_cuda_devices, file=1):
         [ 0.6160,  0.3220,  0.7189],
         [ 0.0134,  0.2822, -0.9593],
         [-0.5827,  0.4992, -0.6413],
-        [-0.7172,  0.6172,  0.3237]])
+        [-0.7172,  0.6172,  0.3237]]).to(device)
 
-    print(f"load_sdists shape:{s_dists.shape}")
-    print(f"load_tdists shape:{t_dists.shape}")
-    print(f"load_rays_o shape:{rays_o.shape}")
+    print(f"pos_ray_start:{pos_ray_start}, pos_ray_end:{pos_ray_end}, num_ray_step:{num_ray_step}")
+
+    sdists = s_dists[pos_ray_start: pos_ray_end: num_ray_step, :num_sample_count]
+    tdists = t_dists[pos_ray_start: pos_ray_end: num_ray_step, :num_sample_count]
+    rays_d = rays_d[pos_ray_start: pos_ray_end: num_ray_step, ...]
+    rays_o = rays_o[pos_ray_start: pos_ray_end: num_ray_step, ...]
+
+    print(f"load_sdists shape:{sdists.shape}")
+    print(f"load_tdists shape:{tdists.shape}")
     print(f"load_rays_dirs shape:{rays_d.shape}")
+    print(f"load_rays_o shape:{rays_o.shape}")
 
-    return s_dists, t_dists, rays_o, rays_d
+    return sdists, tdists, rays_d, rays_o
 
 
 if __name__=='__main__':
@@ -361,37 +394,22 @@ if __name__=='__main__':
     num_cuda_devices = torch.cuda.device_count()
     print(f"get cude device:{num_cuda_devices}")
 
-    load_from_file = 1
-    rays_sdists, rays_tdists, rays_orgs, rays_dirs = load_test_set(num_cuda_devices, load_from_file)
-    rays = rays_dirs[..., None, :] * rays_tdists[..., None]
+    num_ray_count = 5
+    num_sample_count = -1
+    load_from_file = 0
+    rays_sdists, rays_tdists, rays_dirs, rays_orgs = load_test_set(num_ray_count, num_sample_count, num_cuda_devices, load_from_file)
     #test_rays = test_rays_o[..., None, :] + test_rays_d[..., None, :] * test_tdists[..., None]
 
-    n_ray_count = 10
-    n_ray_start = 0
-    n_ray_step = 2
-    dist_resolution = 310
-    dir_resolution = 180
-    log2_hashmap_size = 19
-    
-    n_ray_end = n_ray_start + n_ray_count * n_ray_step
+    scale = 1
+    dist_resolution = 310 // scale
+    dir_resolution = 60 // scale
+    log2_map_size = 19
 
-    test_sdists = rays_sdists[n_ray_start:n_ray_end:n_ray_step,...]
-    test_rays_d = rays_dirs[n_ray_start:n_ray_end:n_ray_step,...]
-    test_rays_o = rays_orgs[n_ray_start:n_ray_end:n_ray_step,...]
-    test_rays = rays[n_ray_start:n_ray_end:n_ray_step,...]
+    frustum_axis, frustum_min, frustum_max, frustum_0, frustum_1, frustum_indices, linear_frustum_indices =\
+          get_frustum_indices(rays_sdists, rays_dirs, dist_resolution, dir_resolution, log2_map_size)
+    frustum = torch.stack((frustum_axis, frustum_min, frustum_max, frustum_0, frustum_1), dim=1)
 
-    print(f"test_sdists shape:{test_sdists.shape}")
-    print(f"test_rays_o shape:{test_rays_o.shape}")
-    print(f"test_rays_dirs shape:{test_rays_d.shape}")
-    print(f"test_rays shape:{test_rays.shape}")
+    draw_frustum(frustum)
 
-
-    frustum_axis, frustum_min, frustum_max, frustum_0, frustum_1, hashed_frustum_indices = get_frustum_indices(test_sdists, test_rays_d, dist_resolution, dir_resolution, log2_hashmap_size)
-    draw_frustum(frustum_axis, frustum_min, frustum_max, frustum_0, frustum_1)
-
-    print(f"frustum_axis.shape:{frustum_axis.shape}")
-    print(f"frustum_0.shape:{frustum_0.shape}")
-    print(f"frustum_1.shape:{frustum_1.shape}")
-    print(f"frustum_min.shape:{frustum_min.shape}")
-    print(f"frustum_max.shape:{frustum_max.shape}")
+ 
 
