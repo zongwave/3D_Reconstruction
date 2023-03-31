@@ -20,9 +20,13 @@ class HashEmbedder(nn.Module):
         self.log2_sample_size = log2_sample_size
         self.base_resolution = torch.tensor(base_resolution, device='cuda')
         self.finest_resolution = torch.tensor(finest_resolution, device='cuda')
+        self.base_dir = torch.tensor(180, device='cuda')
+        self.finest_dir = torch.tensor(360, device='cuda')
+        self.b_res = torch.exp((torch.log(self.finest_resolution)-torch.log(self.base_resolution))/(n_levels-1))
+        self.b_dir = torch.exp((torch.log(self.finest_dir)-torch.log(self.base_dir))/(n_levels-1))
+
         self.out_dim = self.n_levels * self.n_features_per_level
 
-        self.b = torch.exp((torch.log(self.finest_resolution)-torch.log(self.base_resolution))/(n_levels-1))
         num_embeddings = torch.pow(2**log2_sample_size, torch.tensor(3)).cuda()
         self.embeddings = nn.ModuleList([nn.Embedding(num_embeddings, self.n_features_per_level).cuda() \
                                          for i in range(n_levels)])
@@ -35,7 +39,6 @@ class HashEmbedder(nn.Module):
         PI = 3.1415926
         line_size = 2**(self.log2_sample_size)
         slice_size = line_size * line_size
-        print(f"map line size:{line_size}, map slice size:{slice_size}")
 
         dists = torch.linspace(0, 1, int(line_size)).cuda()
         lats = torch.linspace(-PI / 2, PI / 2, int(line_size)).cuda()
@@ -79,13 +82,11 @@ class HashEmbedder(nn.Module):
 
     def forward(self, sdists, dirs):
 
-        #sdists_embedded_all = []
-
         for i in range(self.n_levels):
-            resolution = torch.floor(self.base_resolution * self.b**i)
-            print(f"========================== hash embeddings forward: index:{i}, self.b:{self.b}, resolution:{resolution}")
+            dist_res = torch.floor(self.base_resolution * self.b_res**i)
+            dir_res = torch.floor(self.base_dir * self.b_dir**i)
 
-            frustum_axis, frustum_min, frustum_max, _, _, frustum_indices, linear_frustum_indices = get_frustum_indices(sdists, dirs, resolution, resolution, self.log2_sample_size)
+            frustum_axis, frustum_min, frustum_max, _, _, frustum_indices, linear_frustum_indices = get_frustum_indices(sdists, dirs, dist_res, dir_res, self.log2_sample_size)
 
             frustum_axis = torch.reshape(frustum_axis, [-1, frustum_axis.shape[-1]])
             frustum_min = torch.reshape(frustum_min, [-1, frustum_min.shape[-1]])
@@ -118,14 +119,12 @@ class HashEmbedder(nn.Module):
 
             # frustum size to apply TV loss
             min_frustum_size = self.base_resolution - 1
-            max_frustum_size = 50 # can be tuned
+            max_frustum_size = 500 # can be tuned
 
             if min_frustum_size > max_frustum_size:
-                print("ALERT! min frustum size greater than max!")
+                print(f"ALERT! min frustum size:{min_frustum_size} greater than max:{max_frustum_size}!")
                 pdb.set_trace()
             frustum_size = torch.floor(torch.clip(resolution/10.0, min_frustum_size, max_frustum_size)).int()
-
-            #print(f"cube_size:{frustum_size}, resolution:{resolution}, min_cube_size:{min_frustum_size}, max_cube_size:{max_frustum_size}")
 
             # Sample cuboid
             min_axis = torch.randint(0, resolution-frustum_size, (3,))
@@ -233,16 +232,16 @@ if __name__=='__main__':
     num_cuda_devices = torch.cuda.device_count()
     print(f"get cude device:{num_cuda_devices}")
 
-    num_ray_count = 20
+    num_ray_count = 2
     num_sample_count = -1
     load_from_file = 0
     rays_sdists, rays_tdists, rays_dirs, rays_orgs = load_test_set(num_ray_count, num_sample_count, num_cuda_devices, load_from_file)
     #test_rays = test_rays_o[..., None, :] + test_rays_d[..., None, :] * test_tdists[..., None]
 
-    levels = 8
+    levels = 1
     features_per_level = 3
-    base_resolution = 8
-    finest_resolution = 64
+    base_resolution = 33
+    finest_resolution = 33
     log2_map_size = 8
     embedder = HashEmbedder(levels, features_per_level, log2_map_size, base_resolution, finest_resolution)
     sdists_embedded, rays_d_embedded = embedder(rays_sdists, rays_dirs)

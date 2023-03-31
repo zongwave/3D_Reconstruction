@@ -23,6 +23,6 @@ LitDataNeRF360V2.far = 1e6
 LitDataNeRF360V2.factor = 8
 
 MipNeRF360.opaque_background = True
-MipNeRF360.enable_hash_encode = True
+MipNeRF360.enable_hash_encode = False
 
 run.grad_max_norm = 0.001

@@ -15,6 +15,9 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
+#import torch.cuda.profiler as profilter
+#import torch.cuda.nvtx as nvtx
+
 eps = 1.1920929e-07
 
 # Verified
@@ -214,7 +217,6 @@ def construct_ray_warps(t_near, t_far):
       t_to_s: a function that maps distances to normalized distances in [0, 1].
       s_to_t: the inverse of t_to_s.
     """
-    #print(f"construct_ray_warps, near:{t_near}, far:{t_far}")
     s_near, s_far = 1 / t_near, 1 / t_far
     t_to_s = lambda t: (1 / t - s_near) / (s_far - s_near)
     s_to_t = lambda s: 1 / (s * s_far + (1 - s) * s_near)
@@ -236,11 +238,7 @@ def pdf_to_weight(t, p):
 # Verified
 def max_dilate_weights(t, w, dilation, domain, renormalize):
     """Dilate (via max-pooling) a set of weights."""
-    #print(f"max_dilate_weights t_distance shape:{t.shape}")
-    #print(f"max_dilate_weights weight shape:{w.shape}")
     p = weight_to_pdf(t, w)
-
-    #print(f"max_dilate_weights pdf shape:{p.shape}")
     t_dilate, p_dilate = max_dilate(t, p, dilation, domain)
     w_dilate = pdf_to_weight(t_dilate, p_dilate)
     if renormalize:
@@ -351,6 +349,7 @@ def volumetric_rendering(
       rendering: a dict containing an rgb image of size [batch_size, 3], and other
         visualizations if compute_extras=True.
     """
+
     rendering = {}
 
     acc = weights.sum(dim=-1)
@@ -376,16 +375,9 @@ def cast_rays(t_vals, origins, directions, radii, ray_shape, diag=True):
     Returns:
       a tuple of arrays of means and covariances.
     """
+
     t0 = t_vals[..., :-1]
     t1 = t_vals[..., 1:]
-
-    #print(f"cast rays t_vals shape:{t_vals.shape}")
-    #print(f"cast rays t0 shape:{t0.shape}, t1 shape:{t1.shape}")
-    #print(f"cast rays t0:{t0}, t1:{t1}")
-    #print(f"cast rays origins shape:{origins.shape}, directions shape:{directions.shape}")
-    #print(f"cast rays origins:{origins}")
-    #print(f"cast rays directions:{directions}")
-
     if ray_shape == "cone":
         gaussian_fn = conical_frustum_to_gaussian
     elif ray_shape == "cylinder":
@@ -457,10 +449,6 @@ def lift_gaussian(d, t_mean, t_var, r_var, diag):
 
     mean = d[..., None, :] * t_mean[..., None]
 
-    #print(f"lift_gaussian mean shape:{mean.shape}")
-    #print(f"lift_gaussian t_mean shape:{t_mean.shape}")
-    #print(f"lift_gaussian d shape:{d.shape}")
-
     d_mag_sq = torch.sum(d**2, dim=-1, keepdim=True)
     d_mag_sq = d_mag_sq.clip(min=1e-10)
 
@@ -506,11 +494,6 @@ def sample(
     Returns:
     t_samples: jnp.ndarray(float32), [batch_size, num_samples].
     """
-
-    #print(f"sample t shape:{t.shape}, w_logits shape:{w_logits.shape}")
-    #print(f"sample t:{t}, w_logits:{w_logits}")
-
-    #print(f"num_samples:{num_samples}, randomized:{randomized}, single_jitter:{single_jitter}")
 
     if not randomized:
         if deterministic_center:

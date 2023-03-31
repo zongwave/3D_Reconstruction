@@ -44,8 +44,6 @@ def frustum_axis_to_vector(frustum_axis):
     longitude = frustum_axis[..., 2]
     dirs = torch.stack([torch.cos(latitude) * torch.cos(longitude), torch.sin(latitude), torch.cos(latitude) * torch.sin(longitude)], dim=2)
 
-    #print(f"dists shape:{dists.shape}")
-    #print(f"dirs shape:{dirs.shape}")
     return dists, dirs
 
 
@@ -55,8 +53,6 @@ def get_frustum_indices(dists, dirs, dist_resolution, dir_resolution, log2_map_s
         dists = torch.clamp(dists, min=0.0, max=1.0)
 
     max_index = 2**log2_map_size - 1
-    #print(f"================ get frustum indices dist_res:{dist_resolution}, dir_res:{dir_resolution}, map_size:{max_index}")
-
     ray_count = dists.shape[0]
     sample_count = dists.shape[1]
 
@@ -69,9 +65,6 @@ def get_frustum_indices(dists, dirs, dist_resolution, dir_resolution, log2_map_s
     lat_step = PI / dir_resolution
     lats_indices = torch.floor((lats + PI / 2) / lat_step).int()
     lon_step = 2 * PI / dir_resolution
-
-    #print(f"lat step degree:{lat_step * 180 / PI}, lat step:{lat_step}")
-    #print(f"lon step degree:{lon_step * 180 / PI}, lon step:{lon_step}")
 
     lons_indices = torch.floor((lons + PI) / lon_step).int()
     lats_indices = lats_indices.expand(sample_count, ray_count).T
@@ -96,8 +89,6 @@ def get_frustum_indices(dists, dirs, dist_resolution, dir_resolution, log2_map_s
     frustum_indices = torch.stack([dists_indices, lats_indices, lons_indices], dim=2)
     frustum_flat = torch.reshape(frustum_indices, [-1, frustum_indices.shape[-1]])
     frustum_indices = frustum_flat.unsqueeze(1) + torch.tensor([[[i,j,k] for i in [0, 1] for j in [0, 1] for k in [0, 1]]], device=dists.device)
-
-    #print(f"frustum indices shape:{frustum_indices.shape}, frustum_indices:{frustum_indices}")
 
     linear_frustum_indices = linearize_index(frustum_indices, max_index + 1)
 
