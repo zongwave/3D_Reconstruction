@@ -83,6 +83,9 @@ def main(unused_argv):
     config.checkpoint_dir = os.path.join(config.exp_path, 'checkpoints')
     config.render_dir = os.path.join(config.exp_path, 'render')
 
+    model = models.Model(config=config)
+    model.eval()
+
     accelerator = accelerate.Accelerator()
     # setup logger
     logging.basicConfig(
@@ -101,8 +104,6 @@ def main(unused_argv):
     config.world_size = accelerator.num_processes
     config.global_rank = accelerator.process_index
     accelerate.utils.set_seed(config.seed, device_specific=True)
-    model = models.Model(config=config)
-    model.eval()
 
     dataset = datasets.load_dataset('test', config.data_dir, config)
     dataloader = torch.utils.data.DataLoader(np.arange(len(dataset)),

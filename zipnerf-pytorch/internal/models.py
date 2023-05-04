@@ -63,6 +63,11 @@ class Model(nn.Module):
         self.nerf_mlp = NerfMLP(num_glo_features=self.num_glo_features,
                                 num_glo_embeddings=self.num_glo_embeddings,
                                 dpcpp_backend=self.config.dpcpp_backend)
+        if self.config.dpcpp_backend:
+            self.generator = self.nerf_mlp.encoder.backend.get_generator()
+        else:
+            self.generator = None
+
         if self.single_mlp:
             self.prop_mlp = self.nerf_mlp
         elif not self.distinct_prop:
@@ -279,12 +284,24 @@ class Model(nn.Module):
                 # Compute the hash decay loss for this level.
                 idx = mlp.encoder.idx
                 param = mlp.encoder.embeddings
-                loss_hash_decay = segment_coo(param ** 2,
-                                              idx,
-                                              torch.zeros(idx.max() + 1, param.shape[-1], device=param.device),
-                                              reduce='mean'
-                                              ).mean()
-                ray_results['loss_hash_decay'] = loss_hash_decay
+
+                if not self.config.dpcpp_backend:
+                    loss_hash_decay = segment_coo(param ** 2,
+                                                  idx,
+                                                  torch.zeros(idx.max() + 1, param.shape[-1], device=param.device),
+                                                  reduce='mean'
+                                                  ).mean()
+                    ray_results['loss_hash_decay'] = loss_hash_decay
+                else:
+                    offsets = mlp.encoder.offsets
+                    lst = []
+                    param_square = param ** 2
+
+                    for i in range(offsets.shape[0] - 1):
+                        lst.append(torch.mean(param_square[offsets[i] : offsets[i+1]]))
+                    means = torch.mean(torch.stack(lst))
+                    ray_results['loss_hash_decay'] = means
+
 
             renderings.append(rendering)
             ray_results['sdist'] = sdist.clone()
@@ -349,7 +366,6 @@ class MLP(nn.Module):
     def __init__(self, **kwargs):
         super().__init__()
         set_kwargs(self, kwargs)
-
         # Make sure that normals are computed if reflection direction is used.
         if self.use_reflections and not (self.enable_pred_normals or
                                          not self.disable_density_normals):

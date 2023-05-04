@@ -46,10 +46,45 @@ _interp_to_id = {
     'smoothstep': 1,
 }
 
+class Backend:
+    def __init__(self, dpcpp_backend):
+        self.funcs = import_gridencoder_backend(dpcpp_backend)
+
+        self.dpcpp_backend = dpcpp_backend
+        if self.dpcpp_backend:
+            self.gpu_vendor = self.funcs.get_gpu_vendor()
+
+            if self.gpu_vendor == 'intel':
+                import intel_extension_for_pytorch
+                self.synchronize = torch.xpu.synchronize
+                torch.set_default_tensor_type ('torch.xpu.FloatTensor')
+            elif self.gpu_vendor == 'nvidia':
+                self.synchronize = torch.cuda.synchronize
+            else:
+                print("Backend: cannot detect the GPU vendor!!!")
+        else:
+            #if dpcpp_backend is false, we'll take it as the backend is cuda
+            self.gpu_vendor = 'nvidia'
+        print(f"identified backend is {self.gpu_vendor} gpu")
+
+    def synchronize(self):
+        if self.dpcpp_backend:
+            self.synchronize()
+
+    def get_gpu_vendor(self):
+        return self.gpu_vendor
+
+    def get_generator(self):
+        if self.gpu_vendor == 'intel':
+            return torch.xpu.Generator()
+
+        return None
+
+
 class _grid_encode(Function):
     @staticmethod
     @custom_fwd
-    def forward(ctx, inputs, embeddings, offsets, per_level_scale, base_resolution, calc_grad_inputs=False, gridtype=0, align_corners=False, interpolation=0):
+    def forward(ctx, backend, inputs, embeddings, offsets, per_level_scale, base_resolution, calc_grad_inputs=False, gridtype=0, align_corners=False, interpolation=0):
         # inputs: [B, D], float in [0, 1]
         # embeddings: [sO, C], float
         # offsets: [L + 1], int
@@ -76,19 +111,18 @@ class _grid_encode(Function):
         else:
             dy_dx = None
 
-        if _backend.is_dpcpp_backend() is True:
-            torch.cuda.synchronize()
-
         #out_cuda = torch.empty(L, B, C, device=inputs.device, dtype=embeddings.dtype)
         #out_dpcpp = torch.empty(L, B, C, device=inputs.device, dtype=embeddings.dtype)
         #test_grid_encode_forward(inputs, embeddings, offsets, out_cuda, out_dpcpp)
 
         #print(f"GridEncoder forward: B batch size: {B}, D coord dim: {D}, C embedding dim for each level: {C}, L levels: {L}, S resolution multiplier at each level: {S}, H base resolution: {H}")
-        _backend.grid_encode_forward(inputs, embeddings, offsets, outputs, B, D, C, L, S, H, dy_dx, gridtype, align_corners, interpolation)
+        backend.synchronize()
+        backend.funcs.grid_encode_forward(inputs, embeddings, offsets, outputs, B, D, C, L, S, H, dy_dx, gridtype, align_corners, interpolation)
 
         # permute back to [B, L * C]
         outputs = outputs.permute(1, 0, 2).reshape(B, L * C)
 
+        ctx.backend = backend
         ctx.save_for_backward(inputs, embeddings, offsets, dy_dx)
         ctx.dims = [B, D, C, L, S, H, gridtype, interpolation]
         ctx.align_corners = align_corners
@@ -99,7 +133,7 @@ class _grid_encode(Function):
     #@once_differentiable
     @custom_bwd
     def backward(ctx, grad):
-
+        backend = ctx.backend
         inputs, embeddings, offsets, dy_dx = ctx.saved_tensors
         B, D, C, L, S, H, gridtype, interpolation = ctx.dims
         align_corners = ctx.align_corners
@@ -109,21 +143,19 @@ class _grid_encode(Function):
 
         grad_embeddings = torch.zeros_like(embeddings)
 
-        if _backend.is_dpcpp_backend() is True:
-            torch.cuda.synchronize()
-
         if dy_dx is not None:
             grad_inputs = torch.zeros_like(inputs, dtype=embeddings.dtype)
         else:
             grad_inputs = None
 
-        _backend.grid_encode_backward(grad, inputs, embeddings, offsets, grad_embeddings, B, D, C, L, S, H, dy_dx, grad_inputs, gridtype, align_corners, interpolation)
+        backend.synchronize()
+        backend.funcs.grid_encode_backward(grad, inputs, embeddings, offsets, grad_embeddings, B, D, C, L, S, H, dy_dx, grad_inputs, gridtype, align_corners, interpolation)
 
         if dy_dx is not None:
             grad_inputs = grad_inputs.to(inputs.dtype)
 
-        return grad_inputs, grad_embeddings, None, None, None, None, None, None, None
-        
+        return None, grad_inputs, grad_embeddings, None, None, None, None, None, None, None
+
 
 grid_encode = _grid_encode.apply
 
@@ -207,8 +239,6 @@ class GridEncoder(nn.Module):
         super().__init__()
 
         print(f"GridEncoder level_dim:{level_dim} \n")
-        global _backend
-        _backend = import_gridencoder_backend(dpcpp_backend)
 
         # the finest resolution desired at the last level, if provided, overridee per_level_scale
         if desired_resolution is not None:
@@ -229,6 +259,7 @@ class GridEncoder(nn.Module):
         self.init_std = init_std
 
         self.dpcpp_backend = dpcpp_backend
+        self.backend = Backend(dpcpp_backend)
         self.save_iteration = 0  # Flag to track if the file has been saved
 
         # allocate parameters
@@ -280,7 +311,7 @@ class GridEncoder(nn.Module):
         prefix_shape = list(inputs.shape[:-1])
         inputs = inputs.view(-1, self.input_dim)
 
-        outputs = grid_encode(inputs, self.embeddings, self.offsets, self.per_level_scale, self.base_resolution, inputs.requires_grad, self.gridtype_id, self.align_corners, self.interp_id)
+        outputs = grid_encode(self.backend, inputs, self.embeddings, self.offsets, self.per_level_scale, self.base_resolution, inputs.requires_grad, self.gridtype_id, self.align_corners, self.interp_id)
         outputs = outputs.view(prefix_shape + [self.output_dim])
 
         #print('outputs', outputs.shape, outputs.dtype, outputs.min().item(), outputs.max().item())
@@ -309,4 +340,4 @@ class GridEncoder(nn.Module):
         if self.embeddings.grad is None:
             raise ValueError('grad is None, should be called after loss.backward() and before optimizer.step()!')
 
-        _backend.grad_total_variation(inputs, self.embeddings, self.embeddings.grad, self.offsets, weight, B, D, C, L, S, H, self.gridtype_id, self.align_corners)
+        self.backend.funcs.grad_total_variation(inputs, self.embeddings, self.embeddings.grad, self.offsets, weight, B, D, C, L, S, H, self.gridtype_id, self.align_corners)

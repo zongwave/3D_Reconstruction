@@ -18,7 +18,7 @@ sys.path.append(load_path)
 sys.path.insert(0, '../')
 
 import _gridencoder_dpcpp
-import _gridencoder as _gridencoder_cuda
+#import _gridencoder as _gridencoder_cuda
 
 
 def download_file(url, file_name):
