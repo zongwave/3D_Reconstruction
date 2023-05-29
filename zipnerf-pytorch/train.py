@@ -137,6 +137,9 @@ def main(unused_argv):
         # metric handler
         metric_harness = image.MetricHarness()
 
+        # function profiling initate
+        profiling={}
+
         # tensorboard
         if accelerator.is_main_process:
             summary_writer = tensorboardX.SummaryWriter(config.exp_path)
@@ -173,6 +176,7 @@ def main(unused_argv):
                 batch = accelerate.utils.send_to_device(batch, accelerator.device)
                 if reset_stats and accelerator.is_main_process:
                     stats_buffer = []
+                    components_time={}
                     train_start_time = time.time()
                     reset_stats = False
 
@@ -187,14 +191,22 @@ def main(unused_argv):
                 # Indicates whether we need to compute output normal or depth maps in 2D.
                 compute_extras = (config.compute_disp_metrics or config.compute_normal_metrics)
                 optimizer.zero_grad()
+                stime = time.time()
                 with accelerator.autocast():
-                    renderings, ray_history = model(
+                    renderings, ray_history, function_profiling = model(
                         True,
                         batch,
                         train_frac=train_frac,
                         compute_extras=compute_extras,
                         zero_glo=False)
+                ttime=time.time()
+    
+                if config.enable_function_profiling:
+                    components_time['profile/forward']=ttime-stime
+                    for k, y in function_profiling.items():
+                        profiling[k] = y if k not in profiling else profiling[k] + y
 
+                stime = time.time()
                 losses = {}
 
                 # supervised by data
@@ -203,11 +215,17 @@ def main(unused_argv):
 
                 # interlevel loss in MipNeRF360
                 if config.interlevel_loss_mult > 0 and not module.single_mlp:
+                    stime=time.time()
                     losses['interlevel'] = train_utils.interlevel_loss(ray_history, config)
+                    ttime=time.time()
+                    function_profiling['profile.interlevel_loss']=ttime-stime
 
                 # interlevel loss in ZipNeRF360
                 if config.anti_interlevel_loss_mult > 0 and not module.single_mlp:
+                    stime=time.time()
                     losses['anti_interlevel'] = train_utils.anti_interlevel_loss(ray_history, config)
+                    ttime=time.time()
+                    function_profiling['profile.anti_interlevel_loss']=ttime-stime
 
                 # distortion loss
                 if config.distortion_loss_mult > 0:
@@ -234,9 +252,22 @@ def main(unused_argv):
                 loss = sum(losses.values())
                 stats['loss'] = loss.item()
                 stats['losses'] = tree_map(lambda x: x.item(), losses)
-
+                
+                ttime=time.time()
+                if config.enable_function_profiling:
+                    components_time['profile/loss_calculation']=ttime-stime
+                
+                
+                stime=time.time()
                 # accelerator automatically handle the scale
                 accelerator.backward(loss)
+                ttime=time.time()
+                components_time['profile/backwards']=ttime-stime
+
+                if config.enable_function_profiling:
+                    for k, y in components_time.items():
+                        profiling[k] = y if k not in profiling else profiling[k] + y
+                
                 # clip gradient by max/norm/nan
                 train_utils.clip_gradients(model, accelerator, config)
                 optimizer.step()
@@ -251,6 +282,13 @@ def main(unused_argv):
                     stats_buffer.append(stats)
                     if step == init_step + 1 or step % config.print_every == 0:
                         elapsed_time = time.time() - train_start_time
+                        if config.enable_function_profiling:
+                            # write profiling results into tensorboard during print_step
+                            for k, y in components_time.items():
+                                summary_writer.add_scalar(k, y*TIME_PRECISION, step) 
+                            for k, y in function_profiling.items():
+                                summary_writer.add_scalar(k, y*TIME_PRECISION, step)
+                            
                         steps_per_sec = config.print_every / elapsed_time
                         rays_per_sec = config.batch_size * steps_per_sec
 
@@ -405,6 +443,16 @@ def main(unused_argv):
                                         accelerator, step,
                                         config.checkpoints_total_limit)
         logger.info('Finish training.')
+        total_time = total_time/TIME_PRECISION
+        logger.info(f'total time:{total_time} s,{int(total_time//3600)} h {int(total_time%3600//60)} min {total_time%60:.2f} s:\n')
+        if config.enable_function_profiling:
+            # ensured that "config.max_steps" can be divisible by "config.print_every" to get an accurate time percent
+            # Because the total training time is updated at print step
+            logger.info(f"Time-consuming ratio of each function during training process():")
+            for k, v in profiling.items():
+                logger.info(f"{k}: {v/total_time*100:.3f}% , {v:.3f} s")
+            logger.info('Ensured that"config.max_steps" can be divisible by "config.print_every" to get an accurate time percent, because the total training time is updated at print step')
+            train_utils.profiling(profiling, total_time, os.path.join(config.exp_path,'profiling.png'))
 
 
 if __name__ == '__main__':
