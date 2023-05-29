@@ -26,6 +26,7 @@ from tqdm import tqdm
 from tqdm.contrib.logging import logging_redirect_tqdm
 from torch.utils._pytree import tree_map
 from torch.profiler import profile, record_function, ProfilerActivity
+import lpips
 
 configs.define_common_flags()
 
@@ -139,6 +140,9 @@ def main(unused_argv):
 
         # function profiling initate
         profiling={}
+
+        # LPIPS model initate
+        loss_fn_alex = lpips.LPIPS(net='alex')
 
         # tensorboard
         if accelerator.is_main_process:
@@ -397,8 +401,14 @@ def main(unused_argv):
                         summary_writer.add_scalar('test_rays_per_sec', rays_per_sec, step)
 
                         metric_start_time = time.time()
-                        metric = metric_harness(
-                            postprocess_fn(rendering['rgb']), postprocess_fn(test_batch['rgb']))
+                        render_rgb = postprocess_fn(rendering['rgb'])
+                        gt_rgb = postprocess_fn(test_batch['rgb'])
+                        metric = metric_harness(render_rgb, gt_rgb)
+                        # cal lpips
+                        img1 = torch.from_numpy(render_rgb).permute(2,0,1)
+                        img2 = torch.from_numpy(gt_rgb).permute(2,0,1)
+                        metric['lpips'] = float(loss_fn_alex(img1*2.0-1.0,img2*2.0-1.0))  # [0,1] -> [-1,1] 
+
                         logger.info(f'Eval {step}: {eval_time:0.3f}s, {rays_per_sec:0.0f} rays/sec')
                         logger.info(f'Metrics computed in {(time.time() - metric_start_time):0.3f}s')
                         for name, val in metric.items():
