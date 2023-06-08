@@ -5,6 +5,33 @@ An unofficial pytorch implementation of
 [https://arxiv.org/abs/2304.06706](https://arxiv.org/abs/2304.06706).
 This work is based on [multinerf](https://github.com/google-research/multinerf), so features in refnerf,rawnerf,mipnerf360 are also available.
 
+### Enable DPCPP backend for Zip-NeRF
+  
+  #### Install Intel DPCPP Toolkit
+  https://www.intel.com/content/www/us/en/developer/tools/oneapi/base-toolkit-download.html
+  ```
+   wget https://registrationcenter-download.intel.com/akdlm/IRC_NAS/7deeaac4-f605-4bcf-a81b-ea7531577c61/l_BaseKit_p_2023.1.0.46401_offline.sh
+
+   sudo sh ./l_BaseKit_p_2023.1.0.46401_offline.sh
+  ```
+  
+  #### Set DPCPP system variables
+  ```
+  source /opt/intel/oneapi/setvars.sh
+  ```
+  
+  #### Enable DPCPP backend training config
+  ```
+  cd configs
+  vim 360.gin
+  
+    NerfMLP.dpcpp_backend = True
+    PropMLP.dpcpp_backend = True
+  ```
+
+
+
+
 ## News
 - (5.26) Implement the latest version of ZipNeRF [https://arxiv.org/abs/2304.06706](https://arxiv.org/abs/2304.06706).
 - (5.22) Add extracting mesh; add logging,checkpointing system
