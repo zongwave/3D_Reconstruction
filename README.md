@@ -4,51 +4,14 @@
 
 
 
-# Enable DPCPP backend for Zip-NeRF
+## 1. Enable DPCPP backend for Zip-NeRF
   
-  ## Install Intel DPCPP Toolkit
-  https://www.intel.com/content/www/us/en/developer/tools/oneapi/base-toolkit-download.html
-  ```
-   wget https://registrationcenter-download.intel.com/akdlm/IRC_NAS/7deeaac4-f605-4bcf-a81b-ea7531577c61/l_BaseKit_p_2023.1.0.46401_offline.sh
-
-   sudo sh ./l_BaseKit_p_2023.1.0.46401_offline.sh
-  ```
-  
-  ## Set DPCPP system variables
-  ```
-  source /opt/intel/oneapi/setvars.sh
-  ```
-  
-  ## Enable DPCPP backend training config
-  ```
-  cd configs
-  vim 360.gin
-  
-    NerfMLP.dpcpp_backend = True
-    PropMLP.dpcpp_backend = True
-  ```
 
 
+## 2. Parametric Hash Encoding for Pytorch-nerf
 
-# Parametric Hash Encoding for Pytorch-nerf
- ## integrate instant-ngp's multi-resolution hash encoding
- https://github.com/yashbhalgat/HashNeRF-pytorch
 
-## Prepare environment
- ```
- conda env create -f environment.yml
- ```
-## Train
-   ### 1. Hash parametric encoding
-    
-    python run_nerf.py --config configs/chair.txt --finest_res 512 --log2_hashmap_size 19 --lrate 0.01 --lrate_decay 10 --i_embed 1
-    
-   ### 2. Default positional encoding
-    
-    python run_nerf.py --config configs/chair.txt --lrate 0.01 --lrate_decay 10 --i_embed 0
-    
-
-# Train instant-ngp
+## 3. Instant-ngp
 0. Prepare environment and dependencies as 'https://github.com/NVlabs/instant-ngp'
 
 #### Process data
@@ -123,7 +86,7 @@ python scripts/run.py \
 --load_snapshot="$EXPERIMENT_DIR"/snapshot.msgpack 
 ```
 
-# Train mipnerf360
+## 4. Mipnerf360
 0. Prepare environment and dependencies as 'https://github.com/google-research/multinerf'
 #### Process data
 1. prepare images and sparse/0 folder with COLMAP
