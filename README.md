@@ -1,4 +1,30 @@
-[TOC]
+# NeRF: Neural Radiance Fields
+
+
+# Add DPCPP backend for Zip-NeRF
+  
+  ## install Intel DPCPP Toolkit
+  https://www.intel.com/content/www/us/en/developer/tools/oneapi/base-toolkit-download.html
+  ```
+   wget https://registrationcenter-download.intel.com/akdlm/IRC_NAS/7deeaac4-f605-4bcf-a81b-ea7531577c61/l_BaseKit_p_2023.1.0.46401_offline.sh
+
+   sudo sh ./l_BaseKit_p_2023.1.0.46401_offline.sh
+  ```
+  ## Set dpcpp env
+  ```
+  source /opt/intel/oneapi/setvars.sh
+  ```
+  
+  ## Enable DPCPP backend training config
+  ```
+  cd configs
+  vim 360.gin
+  
+    NerfMLP.dpcpp_backend = True
+    PropMLP.dpcpp_backend = True
+  ```
+
+
 
 # Parametric Hash Encoding for Pytorch-nerf
  ## integrate instant-ngp's multi-resolution hash encoding
