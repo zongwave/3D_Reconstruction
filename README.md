@@ -1,16 +1,20 @@
 # NeRF: Neural Radiance Fields
 
 
-# Add DPCPP backend for Zip-NeRF
+
+
+
+# Enable DPCPP backend for Zip-NeRF
   
-  ## install Intel DPCPP Toolkit
+  ## Install Intel DPCPP Toolkit
   https://www.intel.com/content/www/us/en/developer/tools/oneapi/base-toolkit-download.html
   ```
    wget https://registrationcenter-download.intel.com/akdlm/IRC_NAS/7deeaac4-f605-4bcf-a81b-ea7531577c61/l_BaseKit_p_2023.1.0.46401_offline.sh
 
    sudo sh ./l_BaseKit_p_2023.1.0.46401_offline.sh
   ```
-  ## Set dpcpp env
+  
+  ## Set DPCPP system variables
   ```
   source /opt/intel/oneapi/setvars.sh
   ```
