@@ -1,7 +1,6 @@
 import os
 import sys
 
-
 from torch.utils.cpp_extension import load
 
 _src_path = os.path.dirname(os.path.abspath(__file__))
@@ -43,8 +42,7 @@ _cuda_backend = load(name='_grid_encoder',
 
 
 print("backend.py setting up dpcpp module gridencoder ......")
-current_dir = os.path.dirname(os.path.abspath(__file__))
-dpcpp_path = os.path.join(current_dir, 'dpcpp')
+dpcpp_path = os.path.join(_src_path, 'dpcpp')
 # Check if the file exists
 if os.path.exists(dpcpp_path):
     print("Module file eixists at the specified path.")
@@ -57,6 +55,5 @@ from .dpcpp.build_dpcpp_backend import compile_backend
 compile_backend()
 
 import _gridencoder_dpcpp as _dpcpp_backend
-
 
 __all__ = ['_cuda_backend', '_dpcpp_backend']
