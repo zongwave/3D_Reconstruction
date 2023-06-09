@@ -13,10 +13,3 @@ PropMLP.disable_rgb = True
 PropMLP.grid_level_dim = 1
 
 NerfMLP.disable_density_normals = True
-
-
-NerfMLP.dpcpp_backend = False
-PropMLP.dpcpp_backend = False
-
-#NerfMLP.dpcpp_backend = True
-#PropMLP.dpcpp_backend = True

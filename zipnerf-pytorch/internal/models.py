@@ -51,6 +51,7 @@ class Model(nn.Module):
     power_lambda: float = -1.5
     std_scale: float = 0.5
     prop_desired_grid_size = [512, 2048]
+    dpcpp_backend: bool = False
 
     def __init__(self, config=None, **kwargs):
         super().__init__()
@@ -60,14 +61,16 @@ class Model(nn.Module):
         # Construct MLPs. WARNING: Construction order may matter, if MLP weights are
         # being regularized.
         self.nerf_mlp = NerfMLP(num_glo_features=self.num_glo_features,
-                                num_glo_embeddings=self.num_glo_embeddings)
+                                num_glo_embeddings=self.num_glo_embeddings,
+                                dpcpp_backend=self.config.dpcpp_backend)
         if self.single_mlp:
             self.prop_mlp = self.nerf_mlp
         elif not self.distinct_prop:
-            self.prop_mlp = PropMLP()
+            self.prop_mlp = PropMLP(dpcpp_backend=self.config.dpcpp_backend)
         else:
             for i in range(self.num_levels - 1):
-                self.register_module(f'prop_mlp_{i}', PropMLP(grid_disired_resolution=self.prop_desired_grid_size[i]))
+                self.register_module(f'prop_mlp_{i}', PropMLP(grid_disired_resolution=self.prop_desired_grid_size[i],
+                                                              dpcpp_backend=self.config.dpcpp_backend))
         if self.num_glo_features > 0 and not config.zero_glo:
             # Construct/grab GLO vectors for the cameras of each input ray.
             self.glo_vecs = nn.Embedding(self.num_glo_embeddings, self.num_glo_features)
@@ -346,6 +349,7 @@ class MLP(nn.Module):
     def __init__(self, **kwargs):
         super().__init__()
         set_kwargs(self, kwargs)
+
         # Make sure that normals are computed if reflection direction is used.
         if self.use_reflections and not (self.enable_pred_normals or
                                          not self.disable_density_normals):
