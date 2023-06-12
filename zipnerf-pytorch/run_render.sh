@@ -7,32 +7,33 @@ fi
 DATA_ROOT=data/360_v2
 DATA_DIR="$DATA_ROOT"/"$SCENE"
 
-BACKEND=cuda
+BACKEND=dpcpp
 if [ "x$2" != "x" ]; then
     BACKEND=$2
 fi
 EXPERIMENT=360_v2/"$SCENE"/"$BACKEND"
 
 if [ "$BACKEND" == "dpcpp" ]; then
-accelerate launch render.py \
-    --gin_configs=configs/360.gin \
-    --gin_bindings="Config.data_dir = '${DATA_DIR}'" \
-    --gin_bindings="Config.exp_name = '${EXPERIMENT}'" \
-    --gin_bindings="Config.dpcpp_backend = True" \
-    --gin_bindings="Config.render_path = True" \
-    --gin_bindings="Config.render_path_frames = 50" \
-    --gin_bindings="Config.render_video_fps = 30" \
-    --gin_bindings="Config.render_chunk_size = 8192" \
-    --gin_bindings="Config.factor = 4"
+    python render.py \
+      --gin_configs=configs/360.gin \
+      --gin_bindings="Config.data_dir = '${DATA_DIR}'" \
+      --gin_bindings="Config.exp_name = '${EXPERIMENT}'" \
+      --gin_bindings="Config.dpcpp_backend = True" \
+      --gin_bindings="Config.render_path = True" \
+      --gin_bindings="Config.render_path_frames = 50" \
+      --gin_bindings="Config.render_video_fps = 30" \
+      --gin_bindings="Config.render_chunk_size = 8192" \
+      --gin_bindings="Config.factor = 4"
 else
-    --gin_configs=configs/360.gin \
-    --gin_bindings="Config.data_dir = '${DATA_DIR}'" \
-    --gin_bindings="Config.exp_name = '${EXPERIMENT}'" \
-    --gin_bindings="Config.dpcpp_backend = False" \
-    --gin_bindings="Config.render_path = True" \
-    --gin_bindings="Config.render_path_frames = 50" \
-    --gin_bindings="Config.render_video_fps = 30" \
-    --gin_bindings="Config.render_chunk_size = 8192" \
-    --gin_bindings="Config.factor = 4"
+    python render.py \
+      --gin_configs=configs/360.gin \
+      --gin_bindings="Config.data_dir = '${DATA_DIR}'" \
+      --gin_bindings="Config.exp_name = '${EXPERIMENT}'" \
+      --gin_bindings="Config.dpcpp_backend = False" \
+      --gin_bindings="Config.render_path = True" \
+      --gin_bindings="Config.render_path_frames = 50" \
+      --gin_bindings="Config.render_video_fps = 30" \
+      --gin_bindings="Config.render_chunk_size = 8192" \
+      --gin_bindings="Config.factor = 4"
 fi
 

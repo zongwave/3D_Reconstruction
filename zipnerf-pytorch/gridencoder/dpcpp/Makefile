@@ -20,27 +20,50 @@ CXXFLAGS += $(INC_PATH)
 CXXFLAGS += -fPIC -g -Ofast
 
 LDFLAGS += -L$(CONDA_ENV)/lib -lpython$(PYTHON_VERSION)
-LDFLAGS += -L$(CONDA_ENV)/lib/python$(PYTHON_VERSION)/site-packages/torch/lib -lc10 -ltorch_global_deps -ltorch_cuda_linalg -lshm -ltorch_python -ltorch -ltorch_cuda -ltorch_cpu
+#LDFLAGS += -L$(CONDA_ENV)/lib/python$(PYTHON_VERSION)/site-packages/torch/lib -lc10 -ltorch_global_deps -ltorch_cuda_linalg -lshm -ltorch_python -ltorch -ltorch_cuda -ltorch_cpu
+LDFLAGS += -L$(CONDA_ENV)/lib/python$(PYTHON_VERSION)/site-packages/torch/lib -lc10 -ltorch_global_deps -lshm -ltorch_python -ltorch -ltorch_cpu
 
 # Rule to create the build directory if it doesn't exist
+$(shell mkdir -p $(BUILD_DIR))
+
+SOURCES_GRIDENCODER := bindings.cpp gridencoder.dp.cpp
+SOURCES_TEST := bindings_test.cpp matrix_multiplication.cpp
+
+# List of object files for gridencoder module
+OBJECTS_GRIDENCODER := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(SOURCES_GRIDENCODER))
+
+# List of object files for test module
+OBJECTS_TEST := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(SOURCES_TEST))
+
+# Target dynamic library for gridencoder module
+GRIDENCODER_LIB := _gridencoder_dpcpp.so
+
+# Target dynamic library for test module
+TEST_LIB := _test_dpcpp.so
+
+TARGET_LIBS = $(GRIDENCODER_LIB) $(TEST_LIB)
+
+# Rule for creating the build directory
 $(shell mkdir -p $(BUILD_DIR))
 
 # Rule for compiling .cpp files and generating .o files in the build directory
 $(BUILD_DIR)/%.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-# List of object files in the build directory
-OBJECTS := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(SOURCES))
+# Default target
+.PHONY: all
+all: $(GRIDENCODER_LIB)
+ifeq ($(BUILD_TEST_MODULE), 1)
+all: $(TEST_LIB)
+endif
 
-# Target dynamic library
-TARGET_LIB := _gridencoder_dpcpp.so
+$(GRIDENCODER_LIB): $(OBJECTS_GRIDENCODER)
+	$(CXX) $(LDFLAGS) -shared $^ -o $@
 
-# Rule for generating the dynamic library
-$(TARGET_LIB): $(OBJECTS)
-	$(CXX) $(LDFLAGS) -shared -v $^ -o $@
+$(TEST_LIB): $(OBJECTS_TEST)
+	$(CXX) $(LDFLAGS) -shared $^ -o $@
 
-# Rule to clean the build directory and remove the dynamic library
+.PHONY: clean
 clean:
-	rm -rf $(BUILD_DIR)
-	rm -f $(TARGET_LIB)
+	rm -rf $(BUILD_DIR) $(GRIDENCODER_LIB) $(TEST_LIB)
 

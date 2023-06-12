@@ -7,14 +7,14 @@ fi
 DATA_ROOT=data/360_v2
 DATA_DIR="$DATA_ROOT"/"$SCENE"
 
-BACKEND=cuda
+BACKEND=dpcpp
 if [ "x$2" != "x" ]; then
     BACKEND=$2
 fi
 EXPERIMENT=360_v2/"$SCENE"/"$BACKEND"
 
 if [ "$BACKEND" == "dpcpp" ]; then
-    accelerate launch train.py \
+    python train.py \
       --gin_configs=configs/360.gin \
       --gin_bindings="Config.data_dir = '${DATA_DIR}'" \
       --gin_bindings="Config.exp_name = '${EXPERIMENT}'" \
@@ -23,7 +23,7 @@ if [ "$BACKEND" == "dpcpp" ]; then
       --gin_bindings="Config.batch_size = 4096" \
       --gin_bindings="Config.render_chunk_size = 8192"
 else
-    accelerate launch train.py \
+    python train.py \
       --gin_configs=configs/360.gin \
       --gin_bindings="Config.data_dir = '${DATA_DIR}'" \
       --gin_bindings="Config.exp_name = '${EXPERIMENT}'" \
