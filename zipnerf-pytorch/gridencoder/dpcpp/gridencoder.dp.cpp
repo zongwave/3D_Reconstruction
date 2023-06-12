@@ -1,7 +1,6 @@
 #include <sycl/sycl.hpp>
 #include <dpct/dpct.hpp>
 
-//#include <ATen/cuda/CUDAContext.h>
 #include <ATen/ATen.h>
 #include <torch/torch.h>
 
@@ -10,7 +9,9 @@
 
 #include <stdint.h>
 #include <cstdio>
+#include <iostream>
 
+using namespace sycl;
 
 #define CHECK_CUDA(x) TORCH_CHECK(x.device().is_cuda(), #x " must be a CUDA tensor")
 #define CHECK_CONTIGUOUS(x) TORCH_CHECK(x.is_contiguous(), #x " must be a contiguous tensor")
@@ -68,6 +69,8 @@ uint32_t get_grid_index(const uint32_t gridtype, const bool align_corners, const
     uint32_t stride = 1;
     uint32_t index = 0;
 
+    //std::cout << "get_grid_index" << "\n";
+
     #pragma unroll
     for (uint32_t d = 0; d < D && stride <= hashmap_size; d++) {
         index += pos_grid[d] * stride;
@@ -94,8 +97,8 @@ void kernel_grid(
     scalar_t * __restrict__ dy_dx,
     const uint32_t gridtype,
     const bool align_corners,
-    const uint32_t interp
-, const sycl::nd_item<3> &item_ct1) {
+    const uint32_t interp,
+    const sycl::nd_item<3> &item_ct1) {
     const uint32_t b = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
                        item_ct1.get_local_id(2);
 
@@ -470,14 +473,15 @@ void grid_encode_forward_cuda(const float *inputs, const scalar_t *embeddings, c
     }   
 }
 
-void grid_encode_forward_dpcpp(const float *inputs, const float *embeddings, const int *offsets, float *outputs, const uint32_t B, const uint32_t D, const uint32_t C, const uint32_t L, const float S, const uint32_t H, float *dy_dx, const uint32_t gridtype, const bool align_corners, const uint32_t interp) {
+template <typename scalar_t>
+void grid_encode_forward_dpcpp(const float *inputs, const scalar_t *embeddings, const int *offsets, scalar_t *outputs, const uint32_t B, const uint32_t D, const uint32_t C, const uint32_t L, const float S, const uint32_t H, scalar_t *dy_dx, const uint32_t gridtype, const bool align_corners, const uint32_t interp) {
     switch (D) {
-        case 2: kernel_grid_wrapper<float, 2>(inputs, embeddings, offsets, outputs, B, C, L, S, H, dy_dx, gridtype, align_corners, interp); break;
-        case 3: kernel_grid_wrapper<float, 3>(inputs, embeddings, offsets, outputs, B, C, L, S, H, dy_dx, gridtype, align_corners, interp); break;
-        case 4: kernel_grid_wrapper<float, 4>(inputs, embeddings, offsets, outputs, B, C, L, S, H, dy_dx, gridtype, align_corners, interp); break;
-        case 5: kernel_grid_wrapper<float, 5>(inputs, embeddings, offsets, outputs, B, C, L, S, H, dy_dx, gridtype, align_corners, interp); break;
+        case 2: kernel_grid_wrapper<scalar_t, 2>(inputs, embeddings, offsets, outputs, B, C, L, S, H, dy_dx, gridtype, align_corners, interp); break;
+        case 3: kernel_grid_wrapper<scalar_t, 3>(inputs, embeddings, offsets, outputs, B, C, L, S, H, dy_dx, gridtype, align_corners, interp); break;
+        case 4: kernel_grid_wrapper<scalar_t, 4>(inputs, embeddings, offsets, outputs, B, C, L, S, H, dy_dx, gridtype, align_corners, interp); break;
+        case 5: kernel_grid_wrapper<scalar_t, 5>(inputs, embeddings, offsets, outputs, B, C, L, S, H, dy_dx, gridtype, align_corners, interp); break;
         default: throw std::runtime_error{"GridEncoding: C must be 1, 2, 4, or 8."};
-    }   
+    }
 }
 
 template <typename scalar_t, uint32_t D>
@@ -622,12 +626,17 @@ void grid_encode_forward(const at::Tensor inputs, const at::Tensor embeddings, c
     CHECK_IS_FLOATING(outputs);
     // CHECK_IS_FLOATING(dy_dx);
 
+    printf(" ==> grid_encode_forward \n");
     //AT_DISPATCH_FLOATING_TYPES_AND_HALF(
     //embeddings.scalar_type(), "grid_encode_forward", ([&] {
     //    grid_encode_forward_cuda<scalar_t>(inputs.data_ptr<float>(), embeddings.data_ptr<scalar_t>(), offsets.data_ptr<int>(), outputs.data_ptr<scalar_t>(), B, D, C, L, S, H, dy_dx.has_value() ? dy_dx.value().data_ptr<scalar_t>() : nullptr, gridtype, align_corners, interp);
     //}));
-    grid_encode_forward_dpcpp(inputs.data_ptr<float>(), embeddings.data_ptr<float>(), offsets.data_ptr<int>(), outputs.data_ptr<float>(), B, D, C, L, S, H, dy_dx.has_value() ? dy_dx.value().data_ptr<float>() : nullptr, gridtype, align_corners, interp);
 
+    if (embeddings.scalar_type() == at::kFloat) {
+        grid_encode_forward_dpcpp(inputs.data_ptr<float>(), embeddings.data_ptr<float>(), offsets.data_ptr<int>(), outputs.data_ptr<float>(), B, D, C, L, S, H, dy_dx.has_value() ? dy_dx.value().data_ptr<float>() : nullptr, gridtype, align_corners, interp);
+    } else if (embeddings.scalar_type() == at::kHalf) {
+        grid_encode_forward_dpcpp(inputs.data_ptr<float>(), embeddings.data_ptr<c10::Half>(), offsets.data_ptr<int>(), outputs.data_ptr<c10::Half>(), B, D, C, L, S, H, dy_dx.has_value() ? dy_dx.value().data_ptr<c10::Half>() : nullptr, gridtype, align_corners, interp);
+    }
 }
 
 void grid_encode_backward(const at::Tensor grad, const at::Tensor inputs, const at::Tensor embeddings, const at::Tensor offsets, at::Tensor grad_embeddings, const uint32_t B, const uint32_t D, const uint32_t C, const uint32_t L, const float S, const uint32_t H, const at::optional<at::Tensor> dy_dx, at::optional<at::Tensor> grad_inputs, const uint32_t gridtype, const bool align_corners, const uint32_t interp) {

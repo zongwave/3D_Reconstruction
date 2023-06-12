@@ -7,10 +7,7 @@ from torch.autograd.function import once_differentiable
 from torch.cuda.amp import custom_bwd, custom_fwd 
 
 
-
-
 def import_gridencoder_backend(dpcpp_backend):
-
 
     if dpcpp_backend:
         try:
