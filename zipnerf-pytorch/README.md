@@ -20,13 +20,10 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   source /opt/intel/oneapi/setvars.sh
   ```
   
-  #### Enable DPCPP backend training config
+  #### Enable DPCPP backend training & rendering
   ```
-  cd configs
-  vim 360.gin
-  
-    NerfMLP.dpcpp_backend = True
-    PropMLP.dpcpp_backend = True
+    bash ./run_train.sh garden dpcpp
+    bash ./run_render.sh garden dpcpp
   ```
 
 
