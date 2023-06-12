@@ -360,8 +360,8 @@ void kernel_input_backward(
     const scalar_t * __restrict__ grad,
     const scalar_t * __restrict__ dy_dx,  
     scalar_t * __restrict__ grad_inputs, 
-    uint32_t B, uint32_t L
-, const sycl::nd_item<3> &item_ct1) {
+    uint32_t B, uint32_t L,
+    const sycl::nd_item<3> &item_ct1) {
     const uint32_t t = item_ct1.get_local_id(2) +
                        item_ct1.get_group(2) * item_ct1.get_local_range(2);
     if (t >= B * D) return;
@@ -373,9 +373,9 @@ void kernel_input_backward(
 
     scalar_t result = 0;
     
-    # pragma unroll
+    //# pragma unroll
     for (int l = 0; l < L; l++) {
-        # pragma unroll
+        //# pragma unroll
         for (int ch = 0; ch < C; ch++) {
             result += grad[l * B * C + b * C + ch] * dy_dx[l * D * C + d * C + ch];
         }
@@ -391,9 +391,11 @@ void kernel_grid_wrapper(const float *inputs, const scalar_t *embeddings,
                          const float S, const uint32_t H, scalar_t *dy_dx,
                          const uint32_t gridtype, const bool align_corners,
                          const uint32_t interp) {
-  dpct::device_ext &dev_ct1 = dpct::get_current_device();
-  sycl::queue &q_ct1 = dev_ct1.default_queue();
-    static constexpr uint32_t N_THREAD = 512;
+    dpct::device_ext &dev_ct1 = dpct::get_current_device();
+    sycl::queue &q_ct1 = dev_ct1.default_queue();
+    //static constexpr uint32_t N_THREAD = 512;
+    static constexpr uint32_t N_THREAD = 1;
+
     const sycl::range<3> blocks_hashgrid = {1, L, div_round_up(B, N_THREAD)};
     switch (C) {
         /*
@@ -494,7 +496,9 @@ void kernel_grid_backward_wrapper(
 
     dpct::device_ext &dev_ct1 = dpct::get_current_device();
     sycl::queue &q_ct1 = dev_ct1.default_queue();
-    static constexpr uint32_t N_THREAD = 256;
+    //static constexpr uint32_t N_THREAD = 256;
+    static constexpr uint32_t N_THREAD = 32;
+
     const uint32_t N_C = std::min(2u, C); // n_features_per_thread
     const sycl::range<3> blocks_hashgrid = {
         1, L, div_round_up(B * C / N_C, N_THREAD)};
@@ -597,12 +601,13 @@ void grid_encode_backward_cuda(const scalar_t *grad, const float *inputs, const 
     }
 }
 
-void grid_encode_backward_dpcpp(const float *grad, const float *inputs, const float *embeddings, const int *offsets, float *grad_embeddings, const uint32_t B, const uint32_t D, const uint32_t C, const uint32_t L, const float S, const uint32_t H, float *dy_dx, float *grad_inputs, const uint32_t gridtype, const bool align_corners, const uint32_t interp) {
+template <typename scalar_t>
+void grid_encode_backward_dpcpp(const scalar_t *grad, const float *inputs, const scalar_t *embeddings, const int *offsets, scalar_t *grad_embeddings, const uint32_t B, const uint32_t D, const uint32_t C, const uint32_t L, const float S, const uint32_t H, scalar_t *dy_dx, scalar_t *grad_inputs, const uint32_t gridtype, const bool align_corners, const uint32_t interp) {
     switch (D) {
-        case 2: kernel_grid_backward_wrapper<float, 2>(grad, inputs, embeddings, offsets, grad_embeddings, B, C, L, S, H, dy_dx, grad_inputs, gridtype, align_corners, interp); break;
-        case 3: kernel_grid_backward_wrapper<float, 3>(grad, inputs, embeddings, offsets, grad_embeddings, B, C, L, S, H, dy_dx, grad_inputs, gridtype, align_corners, interp); break;
-        case 4: kernel_grid_backward_wrapper<float, 4>(grad, inputs, embeddings, offsets, grad_embeddings, B, C, L, S, H, dy_dx, grad_inputs, gridtype, align_corners, interp); break;
-        case 5: kernel_grid_backward_wrapper<float, 5>(grad, inputs, embeddings, offsets, grad_embeddings, B, C, L, S, H, dy_dx, grad_inputs, gridtype, align_corners, interp); break;
+        case 2: kernel_grid_backward_wrapper<scalar_t, 2>(grad, inputs, embeddings, offsets, grad_embeddings, B, C, L, S, H, dy_dx, grad_inputs, gridtype, align_corners, interp); break;
+        case 3: kernel_grid_backward_wrapper<scalar_t, 3>(grad, inputs, embeddings, offsets, grad_embeddings, B, C, L, S, H, dy_dx, grad_inputs, gridtype, align_corners, interp); break;
+        case 4: kernel_grid_backward_wrapper<scalar_t, 4>(grad, inputs, embeddings, offsets, grad_embeddings, B, C, L, S, H, dy_dx, grad_inputs, gridtype, align_corners, interp); break;
+        case 5: kernel_grid_backward_wrapper<scalar_t, 5>(grad, inputs, embeddings, offsets, grad_embeddings, B, C, L, S, H, dy_dx, grad_inputs, gridtype, align_corners, interp); break;
         default: throw std::runtime_error{"GridEncoding: C must be 1, 2, 4, or 8."};
     }
 }
@@ -635,8 +640,14 @@ void grid_encode_forward(const at::Tensor inputs, const at::Tensor embeddings, c
     if (embeddings.scalar_type() == at::kFloat) {
         grid_encode_forward_dpcpp(inputs.data_ptr<float>(), embeddings.data_ptr<float>(), offsets.data_ptr<int>(), outputs.data_ptr<float>(), B, D, C, L, S, H, dy_dx.has_value() ? dy_dx.value().data_ptr<float>() : nullptr, gridtype, align_corners, interp);
     } else if (embeddings.scalar_type() == at::kHalf) {
-        grid_encode_forward_dpcpp(inputs.data_ptr<float>(), embeddings.data_ptr<c10::Half>(), offsets.data_ptr<int>(), outputs.data_ptr<c10::Half>(), B, D, C, L, S, H, dy_dx.has_value() ? dy_dx.value().data_ptr<c10::Half>() : nullptr, gridtype, align_corners, interp);
+        printf("!!!!!!!!!!!!!!!! dpct::atomic_fetch_add does NOT support half float \n");
+        // sycl/atomic_ref.hpp:116:3: error: static assertion failed due to requirement 'detail::IsValidAtomicRefType<c10::Half>::value': Invalid atomic type.
+        // Valid types are int, unsigned int, long, unsigned long, long long, unsigned long long,
+        // float, double and pointer types
+
+        //grid_encode_forward_dpcpp(inputs.data_ptr<float>(), embeddings.data_ptr<c10::Half>(), offsets.data_ptr<int>(), outputs.data_ptr<c10::Half>(), B, D, C, L, S, H, dy_dx.has_value() ? dy_dx.value().data_ptr<c10::Half>() : nullptr, gridtype, align_corners, interp);
     }
+    printf(" <== grid_encode_forward \n");
 }
 
 void grid_encode_backward(const at::Tensor grad, const at::Tensor inputs, const at::Tensor embeddings, const at::Tensor offsets, at::Tensor grad_embeddings, const uint32_t B, const uint32_t D, const uint32_t C, const uint32_t L, const float S, const uint32_t H, const at::optional<at::Tensor> dy_dx, at::optional<at::Tensor> grad_inputs, const uint32_t gridtype, const bool align_corners, const uint32_t interp) {
@@ -668,7 +679,16 @@ void grid_encode_backward(const at::Tensor grad, const at::Tensor inputs, const 
     //grad.scalar_type(), "grid_encode_backward", ([&] {
     //    grid_encode_backward_cuda<scalar_t>(grad.data_ptr<scalar_t>(), inputs.data_ptr<float>(), embeddings.data_ptr<scalar_t>(), offsets.data_ptr<int>(), grad_embeddings.data_ptr<scalar_t>(), B, D, C, L, S, H, dy_dx.has_value() ? dy_dx.value().data_ptr<scalar_t>() : nullptr, grad_inputs.has_value() ? grad_inputs.value().data_ptr<scalar_t>() : nullptr, gridtype, align_corners, interp);
     //}));
-    grid_encode_backward_dpcpp(grad.data_ptr<float>(), inputs.data_ptr<float>(), embeddings.data_ptr<float>(), offsets.data_ptr<int>(), grad_embeddings.data_ptr<float>(), B, D, C, L, S, H, dy_dx.has_value() ? dy_dx.value().data_ptr<float>() : nullptr, grad_inputs.has_value() ? grad_inputs.value().data_ptr<float>() : nullptr, gridtype, align_corners, interp);
+
+    if (grad.scalar_type() == at::kFloat) {
+        grid_encode_backward_dpcpp(grad.data_ptr<float>(), inputs.data_ptr<float>(), embeddings.data_ptr<float>(), offsets.data_ptr<int>(), grad_embeddings.data_ptr<float>(), B, D, C, L, S, H, dy_dx.has_value() ? dy_dx.value().data_ptr<float>() : nullptr, grad_inputs.has_value() ? grad_inputs.value().data_ptr<float>() : nullptr, gridtype, align_corners, interp);
+    } else if (grad.scalar_type() == at::kHalf) {
+        printf("!!!!!!!!!!!!!!!! dpct::atomic_fetch_add does NOT support half float \n");
+        // sycl/atomic_ref.hpp:116:3: error: static assertion failed due to requirement 'detail::IsValidAtomicRefType<c10::Half>::value': Invalid atomic type.
+        // Valid types are int, unsigned int, long, unsigned long, long long, unsigned long long,
+        // float, double and pointer types
+        //grid_encode_backward_dpcpp(grad.data_ptr<c10::Half>(), inputs.data_ptr<float>(), embeddings.data_ptr<c10::Half>(), offsets.data_ptr<int>(), grad_embeddings.data_ptr<c10::Half>(), B, D, C, L, S, H, dy_dx.has_value() ? dy_dx.value().data_ptr<c10::Half>() : nullptr, grad_inputs.has_value() ? grad_inputs.value().data_ptr<c10::Half>() : nullptr, gridtype, align_corners, interp);
+    }
 
 }
 
@@ -794,9 +814,11 @@ void kernel_grad_tv_wrapper(const scalar_t *inputs, const scalar_t *embeddings,
                             const uint32_t C, const uint32_t L, const float S,
                             const uint32_t H, const uint32_t gridtype,
                             const bool align_corners) {
-  dpct::device_ext &dev_ct1 = dpct::get_current_device();
-  sycl::queue &q_ct1 = dev_ct1.default_queue();
-    static constexpr uint32_t N_THREAD = 512;
+    dpct::device_ext &dev_ct1 = dpct::get_current_device();
+    sycl::queue &q_ct1 = dev_ct1.default_queue();
+    //static constexpr uint32_t N_THREAD = 512;
+    static constexpr uint32_t N_THREAD = 32;
+
     const sycl::range<3> blocks_hashgrid = {1, L, div_round_up(B, N_THREAD)};
     switch (C) {
         /*
@@ -871,12 +893,13 @@ void grad_total_variation_cuda(const scalar_t *inputs, const scalar_t *embedding
     }   
 }
 
-void grad_total_variation_dpcpp(const float *inputs, const float *embeddings, float *grad, const int *offsets, const float weight, const uint32_t B, const uint32_t D, const uint32_t C, const uint32_t L, const float S, const uint32_t H, const uint32_t gridtype, const bool align_corners) {
+template <typename scalar_t>
+void grad_total_variation_dpcpp(const scalar_t *inputs, const scalar_t *embeddings, scalar_t *grad, const int *offsets, const float weight, const uint32_t B, const uint32_t D, const uint32_t C, const uint32_t L, const float S, const uint32_t H, const uint32_t gridtype, const bool align_corners) {
     switch (D) {
-        case 2: kernel_grad_tv_wrapper<float, 2>(inputs, embeddings, grad, offsets, weight, B, C, L, S, H, gridtype, align_corners); break;
-        case 3: kernel_grad_tv_wrapper<float, 3>(inputs, embeddings, grad, offsets, weight, B, C, L, S, H, gridtype, align_corners); break;
-        case 4: kernel_grad_tv_wrapper<float, 4>(inputs, embeddings, grad, offsets, weight, B, C, L, S, H, gridtype, align_corners); break;
-        case 5: kernel_grad_tv_wrapper<float, 5>(inputs, embeddings, grad, offsets, weight, B, C, L, S, H, gridtype, align_corners); break;
+        case 2: kernel_grad_tv_wrapper<scalar_t, 2>(inputs, embeddings, grad, offsets, weight, B, C, L, S, H, gridtype, align_corners); break;
+        case 3: kernel_grad_tv_wrapper<scalar_t, 3>(inputs, embeddings, grad, offsets, weight, B, C, L, S, H, gridtype, align_corners); break;
+        case 4: kernel_grad_tv_wrapper<scalar_t, 4>(inputs, embeddings, grad, offsets, weight, B, C, L, S, H, gridtype, align_corners); break;
+        case 5: kernel_grad_tv_wrapper<scalar_t, 5>(inputs, embeddings, grad, offsets, weight, B, C, L, S, H, gridtype, align_corners); break;
         default: throw std::runtime_error{"GridEncoding: C must be 1, 2, 4, or 8."};
     }   
 }
@@ -887,6 +910,13 @@ void grad_total_variation(const at::Tensor inputs, const at::Tensor embeddings, 
     //embeddings.scalar_type(), "grad_total_variation", ([&] {
     //    grad_total_variation_cuda<scalar_t>(inputs.data_ptr<scalar_t>(), embeddings.data_ptr<scalar_t>(), grad.data_ptr<scalar_t>(), offsets.data_ptr<int>(), weight, B, D, C, L, S, H, gridtype, align_corners);
     //}));
-    grad_total_variation_dpcpp(inputs.data_ptr<float>(), embeddings.data_ptr<float>(), grad.data_ptr<float>(), offsets.data_ptr<int>(), weight, B, D, C, L, S, H, gridtype, align_corners);
-
+    if (grad.scalar_type() == at::kFloat) {
+        grad_total_variation_dpcpp(inputs.data_ptr<float>(), embeddings.data_ptr<float>(), grad.data_ptr<float>(), offsets.data_ptr<int>(), weight, B, D, C, L, S, H, gridtype, align_corners);
+    } else if (grad.scalar_type() == at::kHalf) {
+        printf("!!!!!!!!!!!!!!!!!! dpct::atomic_fetch_add does NOT support half float \n");
+        // sycl/atomic_ref.hpp:116:3: error: static assertion failed due to requirement 'detail::IsValidAtomicRefType<c10::Half>::value': Invalid atomic type.
+        // Valid types are int, unsigned int, long, unsigned long, long long, unsigned long long,
+        // float, double and pointer types
+        //grad_total_variation_dpcpp(inputs.data_ptr<c10::Half>(), embeddings.data_ptr<c10::Half>(), grad.data_ptr<c10::Half>(), offsets.data_ptr<int>(), weight, B, D, C, L, S, H, gridtype, align_corners);
+    }
 }
