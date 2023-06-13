@@ -67,6 +67,9 @@ class _grid_encode(Function):
         else:
             dy_dx = None
 
+        #print(f"torch.is_autocast_enabled(): {torch.is_autocast_enabled()}, embeddings dtype: {embeddings.dtype}, gridtype: {gridtype}, align_corners: {align_corners}, interpolation: {interpolation}")
+        #print(f"B batch size: {B}, D coord dim: {D}, C embedding dim for each level: {C}, L levels: {L}, S resolution multiplier at each level: {S}, H base resolution: {H}")
+
         _backend.grid_encode_forward(inputs, embeddings, offsets, outputs, B, D, C, L, S, H, dy_dx, gridtype, align_corners, interpolation)
 
         # permute back to [B, L * C]
@@ -138,6 +141,9 @@ class GridEncoder(nn.Module):
         self.align_corners = align_corners
         self.init_std = init_std
 
+        self.dpcpp_backend = dpcpp_backend
+        self.file_saved = False  # Flag to track if the file has been saved
+
         # allocate parameters
         resolutions = []
         offsets = []
@@ -186,6 +192,20 @@ class GridEncoder(nn.Module):
         inputs = inputs.view(-1, self.input_dim)
 
         outputs = grid_encode(inputs, self.embeddings, self.offsets, self.per_level_scale, self.base_resolution, inputs.requires_grad, self.gridtype_id, self.align_corners, self.interp_id)
+
+        # Save the outputs only if the file has not been saved yet
+        if not self.file_saved:
+            # Convert the outputs tensor to a NumPy array
+            outputs_np = outputs.detach().cpu().numpy()
+
+            # Save the NumPy array to a file
+            if self.dpcpp_backend:
+                np.save('dpcpp_outputs.npy', outputs_np)
+            else:
+                np.save('cuda_outputs.npy', outputs_np)
+
+            self.file_saved = True  # Update the flag to indicate that the file has been saved
+
         outputs = outputs.view(prefix_shape + [self.output_dim])
 
         #print('outputs', outputs.shape, outputs.dtype, outputs.min().item(), outputs.max().item())
