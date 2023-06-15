@@ -1,4 +1,5 @@
 CXX := icpx -fsycl -v
+#CXX := clang++ -fsycl -v -fsycl-targets=nvptx64-nvidia-cuda
 LD := ld
 SOURCES := $(wildcard *.cpp)
 
