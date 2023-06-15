@@ -20,6 +20,17 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   source /opt/intel/oneapi/setvars.sh
   ```
   
+  #### Build DPC++ toolchain with support for NVIDIA CUDA
+  ```
+  git clone --config core.autocrlf=false https://github.com/intel/llvm -b sycl
+  
+  python $DPCPP_HOME/llvm/buildbot/configure.py --cuda
+  python $DPCPP_HOME/llvm/buildbot/compile.py
+  
+  export PATH=$DPCPP_HOME/llvm/build/bin:$PATH
+  export LD_LIBRARY_PATH=$DPCPP_HOME/llvm/build/lib:$LD_LIBRARY_PATH
+  ```
+
   #### Enable DPCPP backend training & rendering
   ```
     bash ./run_train.sh garden dpcpp
