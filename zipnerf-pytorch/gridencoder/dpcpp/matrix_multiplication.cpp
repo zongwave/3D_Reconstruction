@@ -16,7 +16,6 @@ double sycl_matrix_multiply(const std::vector<T>& matrixA,
                           std::vector<T>& matrixC,
                           const int M, const int N, const int K,
                           const int iterations) {
-
     // Create buffers for the input and output matrices
     sycl::buffer<const T, 2> bufferA(matrixA.data(), sycl::range<2>(M, K));
     sycl::buffer<const T, 2> bufferB(matrixB.data(), sycl::range<2>(K, N));
@@ -26,12 +25,11 @@ double sycl_matrix_multiply(const std::vector<T>& matrixA,
     buffer<T> bufB{matrixB};  // K * N elements
     buffer<T> bufC{matrixC};  // M * N elements
 
-
     using ns = std::chrono::nanoseconds;
     ns::rep best_time = std::numeric_limits<ns::rep>::max();
 
     // Create a SYCL queue
-    sycl::queue Q;
+    sycl::queue Q = sycl::queue(default_selector());
     ns::rep duration_time = 0;
 
     for (int i = 0; i < iterations; ++i) {
@@ -44,10 +42,13 @@ double sycl_matrix_multiply(const std::vector<T>& matrixA,
             accessor accessorB{bufB, h};
             accessor accessorC{bufC, h};
 
+            sycl::stream out(1024, 256, h);
+
             h.parallel_for(sycl::range{static_cast<size_t>(M), static_cast<size_t>(N)}, [=](id<2> idx) {
                 int m = idx[0];
                 int n = idx[1];
 
+                //out << "m :" << m << " n :" << n << sycl::endl;
                 T sum = 0;
                 for (int k = 0; k < K; k++) {
                     sum += accessorA[m * K + k] * accessorB[k * N + n];
@@ -67,7 +68,48 @@ double sycl_matrix_multiply(const std::vector<T>& matrixA,
 }
 
 
+void query_device()
+{
+    std::cout << std::endl;
+    std::cout << std::endl;
+    std::cout << "--------------------------------------------------------------------" << std::endl;
+    std::cout << "@ Query Device" << std::endl;
+
+    for (auto platform : sycl::platform::get_platforms())
+    {
+        std::cout << "Platform: "
+                  << platform.get_info<sycl::info::platform::name>()
+                  << std::endl;
+
+        for (auto device : platform.get_devices())
+        {
+            std::cout << "\tDevice: "
+                      << device.get_info<sycl::info::device::name>()
+                      << std::endl;
+        }
+    }
+    std::cout << "--------------------------------------------------------------------" << std::endl;
+    std::cout << std::endl;
+    sycl::device dev;
+    try {
+        dev = sycl::device(sycl::gpu_selector_v);
+        std::cout << "\tGPU Device: "
+                  << dev.get_info<sycl::info::device::name>()
+                  << std::endl;
+    }
+    catch (sycl::exception const &e) {
+        std::cout << "\tNO GPU Device was found!" << std::endl;
+    }
+    std::cout << std::endl;
+    std::cout << "--------------------------------------------------------------------" << std::endl;
+    std::cout << std::endl;
+    std::cout << std::endl;
+}
+
 double matrix_multiplication_dpcpp(const at::Tensor& matrixA, const at::Tensor& matrixB, at::Tensor& matrixC, const int iterations) {
+
+    query_device();
+
     // Get the dimensions of the input matrices
     const int M = matrixA.size(0);
     const int N = matrixB.size(1);

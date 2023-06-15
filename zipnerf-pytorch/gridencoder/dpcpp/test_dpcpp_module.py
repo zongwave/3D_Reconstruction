@@ -53,7 +53,17 @@ print(f"\nmatrix A multiply by matrix B using torch.matmul() matrixC rows:{rows_
 print(result_torch)
 
 time = _dpcpp_backend.matrix_multiplication_dpcpp(matrixA, matrixB, matrixC, iterations)
-print(f"\nmatrix A multiply by matrix B using DPCPP kernel with iterations: {iterations}, running time: {time}")
+
+if datatype == torch.float64:
+    data_unit = 2
+elif datatype == torch.float32:
+    data_unit = 1
+
+gflops = iterations * (rows_A * cols_B *  (rows_B + cols_A) / time) *  data_unit / 1e9
+
+print(f"\nmatrix A multiply by matrix B using DPCPP kernel with iterations: {iterations}, running time: {time}, GFLOPS: {gflops}")
+
+
 print("\nResult of matrix multiplication using DPCPP kernel:")
 print(matrixC)
 result_dpcpp = matrixC
