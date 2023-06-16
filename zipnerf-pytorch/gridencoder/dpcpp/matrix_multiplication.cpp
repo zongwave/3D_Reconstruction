@@ -110,6 +110,10 @@ double sycl_matrix_multiply(const scalar_t *matrixA,
 
     q_ct1.memcpy(matrixC, bufferC, sizeof(scalar_t) * M * N).wait();
 
+    sycl::free(bufferA, q_ct1);
+    sycl::free(bufferB, q_ct1);
+    sycl::free(bufferC, q_ct1);
+
     return (double)duration_time / 1e9;
 }
 
