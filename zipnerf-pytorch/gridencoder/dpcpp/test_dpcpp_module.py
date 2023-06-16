@@ -18,7 +18,8 @@ else:
 sys.path.append(dpcpp_path)
 from build_dpcpp_backend import compile_backend
 
-compile_backend(build_test=True)
+devicetype = 'cuda'
+compile_backend(build_test=True, device=devicetype)
 
 import _test_dpcpp as _dpcpp_backend
 
@@ -30,16 +31,17 @@ rows_B, cols_B = 32, 128
 
 iterations = 10000
 
-datatype = torch.float64
+datatype = torch.float32
+
 
 # Initialize matrixA with random values of type torch.float32
-matrixA = torch.randn(rows_A, cols_A, dtype=datatype)
+matrixA = torch.randn(rows_A, cols_A, dtype=datatype, device=devicetype)
 
 # Initialize matrixB with random values of type torch.float32
-matrixB = torch.randn(rows_B, cols_B, dtype=datatype)
+matrixB = torch.randn(rows_B, cols_B, dtype=datatype, device=devicetype)
 
 # Initialize matrix C
-matrixC = torch.zeros((rows_A, cols_B), dtype=datatype)
+matrixC = torch.zeros((rows_A, cols_B), dtype=datatype, device=devicetype)
 
 print(f"Randomly initialized matrixA rows:{rows_A} cols:{cols_A}")
 print(matrixA)

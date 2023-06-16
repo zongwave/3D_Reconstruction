@@ -1,5 +1,13 @@
-CXX := icpx -fsycl -v
-#CXX := clang++ -fsycl -v -fsycl-targets=nvptx64-nvidia-cuda
+ifeq ($(DEVICE), NVIDIA_GPU)
+    SYCLTARGETS="nvptx64-nvidia-cuda"
+else ifeq ($(DEVICE), INTEL_GPU)
+    SYCLTARGETS="spir64_gen"
+else
+    SYCLTARGETS="spir64_x86_64"
+endif
+
+#CXX := icpx -fsycl -v
+CXX := clang++ -fsycl -fsycl-targets=$(SYCLTARGETS) -D$(DEVICE)
 LD := ld
 SOURCES := $(wildcard *.cpp)
 
