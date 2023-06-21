@@ -528,7 +528,7 @@ class LLFF(Dataset):
         image_dir_suffix = ''
         # Use downsampling factor (unless loading training split for raw dataset,
         # we train raw at full resolution because of the Bayer mosaic pattern).
-        if config.factor > 0 and not (config.rawnerf_mode and
+        if config.factor > 1 and not (config.rawnerf_mode and
                                       self.split == utils.DataSplit.TRAIN):
             image_dir_suffix = f'_{config.factor}'
             factor = config.factor

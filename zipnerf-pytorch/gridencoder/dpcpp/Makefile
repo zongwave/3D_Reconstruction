@@ -1,3 +1,7 @@
+ifndef DEVICE
+    DEVICE=NVIDIA_GPU
+endif
+
 ifeq ($(DEVICE), NVIDIA_GPU)
     SYCLTARGETS="nvptx64-nvidia-cuda"
 else ifeq ($(DEVICE), INTEL_GPU)

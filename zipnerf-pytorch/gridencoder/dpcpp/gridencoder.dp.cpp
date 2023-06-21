@@ -19,6 +19,8 @@ using namespace sycl;
 #define CHECK_IS_FLOATING(x) TORCH_CHECK(x.scalar_type() == at::ScalarType::Float || x.scalar_type() == at::ScalarType::Half || x.scalar_type() == at::ScalarType::Double, #x " must be a floating tensor")
 
 
+#define DEBUG_CRASH 0
+
 // just for compatability of half precision in AT_DISPATCH_FLOATING_TYPES_AND_HALF... program will never reach here!
  inline at::Half atomicAdd(at::Half *address, at::Half val) {
   // requires CUDA >= 10 and ARCH >= 70
@@ -100,7 +102,6 @@ void kernel_grid(
     const uint32_t interp,
     const sycl::nd_item<3> &item_ct1) {
 
-
     scalar_t DEBUG_CRASH_FORWARD = 0;   //for debug crash
 
     const uint32_t b = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
@@ -128,8 +129,11 @@ void kernel_grid(
     if (flag_oob) {
         #pragma unroll
         for (uint32_t ch = 0; ch < C; ch++) {
-            //outputs[ch] = 0;
+#if DEBUG_CRASH
             DEBUG_CRASH_FORWARD = outputs[ch];
+#else
+            outputs[ch] = 0;
+#endif
         }
         if (dy_dx) {
             dy_dx += b * D * L * C + level * D * C; // B L D C
@@ -137,8 +141,11 @@ void kernel_grid(
             for (uint32_t d = 0; d < D; d++) {
                 #pragma unroll
                 for (uint32_t ch = 0; ch < C; ch++) {
-                    //dy_dx[d * C + ch] = 0;
+#if DEBUG_CRASH
                     DEBUG_CRASH_FORWARD += dy_dx[d * C + ch];
+#else
+                    dy_dx[d * C + ch] = 0;
+#endif
                 }       
             }
         }
@@ -205,9 +212,12 @@ void kernel_grid(
     // writing to global memory (slow)
     #pragma unroll
     for (uint32_t ch = 0; ch < C; ch++) {
-        //outputs[ch] = results[ch];
+#if DEBUG_CRASH
         DEBUG_CRASH_FORWARD = outputs[ch];
         DEBUG_CRASH_FORWARD+= results[ch];
+#else
+        outputs[ch] = results[ch];
+#endif
     }
 
     // prepare dy_dx
@@ -253,9 +263,12 @@ void kernel_grid(
 
             #pragma unroll
             for (uint32_t ch = 0; ch < C; ch++) {
-                //dy_dx[gd * C + ch] = results_grad[ch];
+#if DEBUG_CRASH
                 DEBUG_CRASH_FORWARD += dy_dx[gd * C + ch];
                 DEBUG_CRASH_FORWARD += results_grad[ch];
+#else
+                dy_dx[gd * C + ch] = results_grad[ch];
+#endif
             }
         }
     }
@@ -278,7 +291,6 @@ void kernel_grid_backward(
 
     scalar_t DEBUG_CRASH_BACKWARD = 0;   //for debug crash
 
-
     const uint32_t b = (item_ct1.get_group(2) * item_ct1.get_local_range(2) +
                         item_ct1.get_local_id(2)) *
                        N_C / C;
@@ -287,8 +299,7 @@ void kernel_grid_backward(
     const uint32_t level = item_ct1.get_group(1);
     const uint32_t ch = (item_ct1.get_group(2) * item_ct1.get_local_range(2) +
                          item_ct1.get_local_id(2)) *
-                            N_C -
-                        b * C;
+                            N_C - b * C;
 
     // locate
     grad_grid += offsets[level] * C;
@@ -365,10 +376,13 @@ void kernel_grid_backward(
         } else {
             #pragma unroll
             for (uint32_t c = 0; c < N_C; c++) {
-                //dpct::atomic_fetch_add(
-                //    &grad_grid[index + c], w * grad_cur[c]);
+#if DEBUG_CRASH
                 DEBUG_CRASH_BACKWARD = w * grad_cur[c];
                 DEBUG_CRASH_BACKWARD += grad_grid[index + c];
+#else
+                dpct::atomic_fetch_add(
+                    &grad_grid[index + c], w * grad_cur[c]);
+#endif
             }
         }
      }
@@ -394,9 +408,9 @@ void kernel_input_backward(
 
     scalar_t result = 0;
     
-    //# pragma unroll
+    # pragma unroll
     for (int l = 0; l < L; l++) {
-        //# pragma unroll
+        # pragma unroll
         for (int ch = 0; ch < C; ch++) {
             result += grad[l * B * C + b * C + ch] * dy_dx[l * D * C + d * C + ch];
         }
@@ -412,19 +426,16 @@ void kernel_grid_wrapper(const float *inputs, const scalar_t *embeddings,
                          const float S, const uint32_t H, scalar_t *dy_dx,
                          const uint32_t gridtype, const bool align_corners,
                          const uint32_t interp) {
-    //dpct::device_ext &dev_ct1 = dpct::get_current_device();
-    //sycl::queue &q_ct1 = dev_ct1.default_queue();
-
-    sycl::queue q_ct1;  // Create a default SYCL queue
+    dpct::device_ext &dev_ct1 = dpct::get_current_device();
+    sycl::queue &q_ct1 = dev_ct1.default_queue();
 
     //static constexpr uint32_t N_THREAD = 512;
     static constexpr uint32_t N_THREAD = 256;
 
-    //printf("====> kernel_grid_wrapper Template coord DIM D: %d\n", D);
-    //printf("B batch size: {%d}, C embedding dim for each level: {%d}, D coord dim: {%d}, L levels: {%d}, S resolution multiplier at each level: {%f}, H base resolution: {%d}\n", B, C, D, L, S, H);
-
-
     const sycl::range<3> blocks_hashgrid = {1, L, div_round_up(B, N_THREAD)};
+    const sycl::range<3> global_hashgrid = {1, L, div_round_up(B, N_THREAD)};
+    const sycl::range<3> local_hashgrid = {1, 1, N_THREAD};
+
     switch (C) {
         /*
         DPCT1049:0: The work-group size passed to the SYCL kernel may exceed the
@@ -432,15 +443,17 @@ void kernel_grid_wrapper(const float *inputs, const scalar_t *embeddings,
         Adjust the work-group size if needed.
         */
         case 1:
-            q_ct1.parallel_for(
-            sycl::nd_range<3>(blocks_hashgrid * sycl::range<3>(1, 1, N_THREAD),
-                              sycl::range<3>(1, 1, N_THREAD)),
-            [=](sycl::nd_item<3> item_ct1) {
-                kernel_grid<scalar_t, D, 1>(
-                    inputs, embeddings, offsets, outputs, B, L, S, H, dy_dx,
-                    gridtype, align_corners, interp, item_ct1);
+            q_ct1.submit([&](sycl::handler& h) {
+                sycl::stream out(1024, 256, h);
+                //out << "" << sycl::endl;
+                h.parallel_for(
+                    sycl::nd_range<3>(blocks_hashgrid * sycl::range<3>(1, 1, N_THREAD), local_hashgrid),
+                    [=](sycl::nd_item<3> item_ct1) {
+                    kernel_grid<scalar_t, D, 1>(
+                        inputs, embeddings, offsets, outputs, B, L, S, H, dy_dx,
+                        gridtype, align_corners, interp, item_ct1);
+                });
             });
-
             break;
         /*
         DPCT1049:1: The work-group size passed to the SYCL kernel may exceed the
@@ -529,9 +542,9 @@ void kernel_grid_backward_wrapper(
     scalar_t *dy_dx, scalar_t *grad_inputs, const uint32_t gridtype,
     const bool align_corners, const uint32_t interp) {
 
-    //dpct::device_ext &dev_ct1 = dpct::get_current_device();
-    //sycl::queue &q_ct1 = dev_ct1.default_queue();
-    sycl::queue q_ct1;  // Create a default SYCL queue
+    dpct::device_ext &dev_ct1 = dpct::get_current_device();
+    sycl::queue &q_ct1 = dev_ct1.default_queue();
+    //sycl::queue q_ct1;  // Create a default SYCL queue
     //static constexpr uint32_t N_THREAD = 256;
     static constexpr uint32_t N_THREAD = 32;
 
@@ -675,8 +688,6 @@ void grid_encode_forward(const at::Tensor inputs, const at::Tensor embeddings, c
 
     //printf("B batch size: {%d}, D coord dim: {%d}, C embedding dim for each level: {%d}, L levels: {%d}, S resolution multiplier at each level: {%f}, H base resolution: {%d}\n", B, D, C, L, S, H);
 
-
-
     if (embeddings.scalar_type() == at::kFloat) {
         grid_encode_forward_dpcpp(inputs.data_ptr<float>(), embeddings.data_ptr<float>(), offsets.data_ptr<int>(), outputs.data_ptr<float>(), B, D, C, L, S, H, dy_dx.has_value() ? dy_dx.value().data_ptr<float>() : nullptr, gridtype, align_corners, interp);
     } else if (embeddings.scalar_type() == at::kHalf) {
@@ -752,7 +763,6 @@ void kernel_grad_tv(
     if (b >= B) return;
 
     const uint32_t level = item_ct1.get_group(1);
-
 
     // locate
     inputs += b * D;
@@ -841,14 +851,14 @@ void kernel_grad_tv(
 
         //DPCT1064:9: Migrated rsqrtf call is used in a macro definition and is
         //not valid for all macro uses. Adjust the code.
-        //dpct::atomic_fetch_add(
-        //    &grad[index + ch],
-        //    w * results[ch] * sycl::rsqrt((float)(idelta[ch] + 1e-9f)));
-
+#if DEBUG_CRASH
         DEBUG_CRASH_GRAD_TV += grad[index + ch];
         DEBUG_CRASH_GRAD_TV += w * results[ch] * sycl::rsqrt((float)(idelta[ch] + 1e-9f));
+#else
+        dpct::atomic_fetch_add(&grad[index + ch],
+                               w * results[ch] * sycl::rsqrt((float)(idelta[ch] + 1e-9f)));
+#endif
     }
-
 }
 
 template <typename scalar_t, uint32_t D>
@@ -858,9 +868,9 @@ void kernel_grad_tv_wrapper(const scalar_t *inputs, const scalar_t *embeddings,
                             const uint32_t C, const uint32_t L, const float S,
                             const uint32_t H, const uint32_t gridtype,
                             const bool align_corners) {
-    //dpct::device_ext &dev_ct1 = dpct::get_current_device();
-    //sycl::queue &q_ct1 = dev_ct1.default_queue();
-    sycl::queue q_ct1;  // Create a default SYCL queue
+    dpct::device_ext &dev_ct1 = dpct::get_current_device();
+    sycl::queue &q_ct1 = dev_ct1.default_queue();
+    //sycl::queue q_ct1;  // Create a default SYCL queue
     //static constexpr uint32_t N_THREAD = 512;
     static constexpr uint32_t N_THREAD = 32;
 
