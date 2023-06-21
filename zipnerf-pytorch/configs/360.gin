@@ -3,7 +3,7 @@ Config.dataset_loader = 'llff'
 Config.near = 0.2
 Config.far = 1e6
 Config.factor = 4
-Config.max_steps = 3000
+Config.max_steps = 5000
 
 Model.raydist_fn = 'power_transformation'
 Model.opaque_background = True
