@@ -18,16 +18,49 @@ using namespace sycl;
 #define CHECK_IS_INT(x) TORCH_CHECK(x.scalar_type() == at::ScalarType::Int, #x " must be an int tensor")
 #define CHECK_IS_FLOATING(x) TORCH_CHECK(x.scalar_type() == at::ScalarType::Float || x.scalar_type() == at::ScalarType::Half || x.scalar_type() == at::ScalarType::Double, #x " must be a floating tensor")
 
-
-#define DEBUG_CRASH 0
+static bool select_device = false;
 
 // just for compatability of half precision in AT_DISPATCH_FLOATING_TYPES_AND_HALF... program will never reach here!
- inline at::Half atomicAdd(at::Half *address, at::Half val) {
+inline at::Half atomicAdd(at::Half *address, at::Half val) {
   // requires CUDA >= 10 and ARCH >= 70
   // this is very slow compared to float or __half2, never use it.
   //return atomicAdd(reinterpret_cast<__half*>(address), val);
+    return  (at::Half)0.0;
 }
 
+bool select_custom_device() {
+    std::cout << "Select_custom_device " << std::endl;
+
+    // Figure out how many devices exist
+    dpct::device_info prop;
+    int dev = 0;
+    int n_dev = dpct::dev_mgr::instance().device_count();
+    std::cout << "query device count: " << n_dev << std::endl;
+
+    for (int i = 0; i < n_dev; i++) {
+	    dpct::dev_mgr::instance().get_device(i).get_device_info(prop);
+        std::string name = prop.get_name();
+	    bool is_gpu = dpct::dev_mgr::instance().get_device(i).is_gpu();
+	    bool is_cpu = dpct::dev_mgr::instance().get_device(i).is_cpu();
+
+    #if INTEL_GPU == 1
+        if (name.find("Intel(R)") != std::string::npos) {
+            dev = i;
+            break;
+        }
+    #elif NVIDIA_GPU == 1
+        if (name.find("NVIDIA") != std::string::npos) {
+	        dev = i;
+	        break;
+        }
+    #endif
+	}
+    dpct::dev_mgr::instance().select_device(dev);
+    dpct::dev_mgr::instance().get_device(dev).get_device_info(prop);
+    std::cout << "Running on " << prop.get_name() << std::endl;
+
+    return true;
+}
 
 template <typename T>
 inline T div_round_up(T val, T divisor) {
@@ -71,9 +104,7 @@ uint32_t get_grid_index(const uint32_t gridtype, const bool align_corners, const
     uint32_t stride = 1;
     uint32_t index = 0;
 
-    //std::cout << "get_grid_index" << "\n";
-
-    #pragma unroll
+    //#pragma unroll
     for (uint32_t d = 0; d < D && stride <= hashmap_size; d++) {
         index += pos_grid[d] * stride;
         stride *= align_corners ? resolution: (resolution + 1);
@@ -102,8 +133,6 @@ void kernel_grid(
     const uint32_t interp,
     const sycl::nd_item<3> &item_ct1) {
 
-    scalar_t DEBUG_CRASH_FORWARD = 0;   //for debug crash
-
     const uint32_t b = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
                        item_ct1.get_local_id(2);
 
@@ -129,11 +158,7 @@ void kernel_grid(
     if (flag_oob) {
         #pragma unroll
         for (uint32_t ch = 0; ch < C; ch++) {
-#if DEBUG_CRASH
-            DEBUG_CRASH_FORWARD = outputs[ch];
-#else
             outputs[ch] = 0;
-#endif
         }
         if (dy_dx) {
             dy_dx += b * D * L * C + level * D * C; // B L D C
@@ -141,11 +166,7 @@ void kernel_grid(
             for (uint32_t d = 0; d < D; d++) {
                 #pragma unroll
                 for (uint32_t ch = 0; ch < C; ch++) {
-#if DEBUG_CRASH
-                    DEBUG_CRASH_FORWARD += dy_dx[d * C + ch];
-#else
                     dy_dx[d * C + ch] = 0;
-#endif
                 }       
             }
         }
@@ -212,12 +233,7 @@ void kernel_grid(
     // writing to global memory (slow)
     #pragma unroll
     for (uint32_t ch = 0; ch < C; ch++) {
-#if DEBUG_CRASH
-        DEBUG_CRASH_FORWARD = outputs[ch];
-        DEBUG_CRASH_FORWARD+= results[ch];
-#else
         outputs[ch] = results[ch];
-#endif
     }
 
     // prepare dy_dx
@@ -263,12 +279,7 @@ void kernel_grid(
 
             #pragma unroll
             for (uint32_t ch = 0; ch < C; ch++) {
-#if DEBUG_CRASH
-                DEBUG_CRASH_FORWARD += dy_dx[gd * C + ch];
-                DEBUG_CRASH_FORWARD += results_grad[ch];
-#else
                 dy_dx[gd * C + ch] = results_grad[ch];
-#endif
             }
         }
     }
@@ -288,8 +299,6 @@ void kernel_grid_backward(
     const bool align_corners,
     const uint32_t interp,
     const sycl::nd_item<3> &item_ct1) {
-
-    scalar_t DEBUG_CRASH_BACKWARD = 0;   //for debug crash
 
     const uint32_t b = (item_ct1.get_group(2) * item_ct1.get_local_range(2) +
                         item_ct1.get_local_id(2)) *
@@ -376,13 +385,8 @@ void kernel_grid_backward(
         } else {
             #pragma unroll
             for (uint32_t c = 0; c < N_C; c++) {
-#if DEBUG_CRASH
-                DEBUG_CRASH_BACKWARD = w * grad_cur[c];
-                DEBUG_CRASH_BACKWARD += grad_grid[index + c];
-#else
                 dpct::atomic_fetch_add(
                     &grad_grid[index + c], w * grad_cur[c]);
-#endif
             }
         }
      }
@@ -408,7 +412,7 @@ void kernel_input_backward(
 
     scalar_t result = 0;
     
-    # pragma unroll
+    //# pragma unroll
     for (int l = 0; l < L; l++) {
         # pragma unroll
         for (int ch = 0; ch < C; ch++) {
@@ -668,6 +672,11 @@ void grid_encode_forward(const at::Tensor inputs, const at::Tensor embeddings, c
     //CHECK_CUDA(outputs);
     // CHECK_CUDA(dy_dx);
     
+    if (!select_device) {
+        printf("select device ...");
+        select_device = select_custom_device();
+    }
+
     CHECK_CONTIGUOUS(inputs);
     CHECK_CONTIGUOUS(embeddings);
     CHECK_CONTIGUOUS(offsets);
@@ -754,8 +763,6 @@ void kernel_grad_tv(
     const uint32_t gridtype,
     const bool align_corners,
     const sycl::nd_item<3> &item_ct1) {
-
-    scalar_t DEBUG_CRASH_GRAD_TV = 0;   //for debug crash
 
     const uint32_t b = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
                        item_ct1.get_local_id(2);
@@ -851,13 +858,9 @@ void kernel_grad_tv(
 
         //DPCT1064:9: Migrated rsqrtf call is used in a macro definition and is
         //not valid for all macro uses. Adjust the code.
-#if DEBUG_CRASH
-        DEBUG_CRASH_GRAD_TV += grad[index + ch];
-        DEBUG_CRASH_GRAD_TV += w * results[ch] * sycl::rsqrt((float)(idelta[ch] + 1e-9f));
-#else
+
         dpct::atomic_fetch_add(&grad[index + ch],
                                w * results[ch] * sycl::rsqrt((float)(idelta[ch] + 1e-9f)));
-#endif
     }
 }
 
