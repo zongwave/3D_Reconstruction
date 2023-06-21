@@ -4,14 +4,17 @@ endif
 
 ifeq ($(DEVICE), NVIDIA_GPU)
     SYCLTARGETS="nvptx64-nvidia-cuda"
+    CXXFLAGS += -DNVIDIA_GPU=1
 else ifeq ($(DEVICE), INTEL_GPU)
     SYCLTARGETS="spir64_gen"
+    CXXFLAGS += -DINTEL_GPU=1
 else
     SYCLTARGETS="spir64_x86_64"
 endif
 
 #CXX := icpx -fsycl -v
-CXX := clang++ -fsycl -fsycl-targets=$(SYCLTARGETS) -D$(DEVICE)
+CXX := clang++ -fsycl -fsycl-targets=$(SYCLTARGETS)
+
 LD := ld
 SOURCES := $(wildcard *.cpp)
 
