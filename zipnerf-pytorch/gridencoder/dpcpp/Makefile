@@ -3,7 +3,7 @@ ifndef DEVICE
 endif
 
 ifeq ($(DEVICE), NVIDIA_GPU)
-    SYCLTARGETS="nvptx64-nvidia-cuda"
+    SYCLTARGETS=nvptx64-nvidia-cuda
     CXXFLAGS += -DNVIDIA_GPU=1
 else ifeq ($(DEVICE), INTEL_GPU)
     SYCLTARGETS="spir64_gen"
@@ -12,8 +12,8 @@ else
     SYCLTARGETS="spir64_x86_64"
 endif
 
-#CXX := icpx -fsycl -v
-CXX := clang++ -fsycl -fsycl-targets=$(SYCLTARGETS)
+#CXX := icpx -fsycl -v -fsycl-targets=$(SYCLTARGETS)
+CXX := clang++ -fsycl -fsycl-targets=$(SYCLTARGETS) -Xclang -fdenormal-fp-math=ieee
 
 LD := ld
 SOURCES := $(wildcard *.cpp)
@@ -33,31 +33,25 @@ INC_PATH += -I$(CONDA_ENV)/lib/python$(PYTHON_VERSION)/site-packages/torch/inclu
 INC_PATH += -I$(CONDA_ENV)/lib/python$(PYTHON_VERSION)/site-packages/numpy/core/include
 
 CXXFLAGS += $(INC_PATH)
-CXXFLAGS += -fPIC -g -Ofast
+CXXFLAGS += -fPIC -Ofast -std=c++17
+#CXXFLAGS += -Wno-deprecated-declarations
 
 LDFLAGS += -L$(CONDA_ENV)/lib -lpython$(PYTHON_VERSION)
 #LDFLAGS += -L$(CONDA_ENV)/lib/python$(PYTHON_VERSION)/site-packages/torch/lib -lc10 -ltorch_global_deps -ltorch_cuda_linalg -lshm -ltorch_python -ltorch -ltorch_cuda -ltorch_cpu
-LDFLAGS += -L$(CONDA_ENV)/lib/python$(PYTHON_VERSION)/site-packages/torch/lib -lc10 -ltorch_global_deps -lshm -ltorch_python -ltorch -ltorch_cpu
+LDFLAGS += -L$(CONDA_ENV)/lib/python$(PYTHON_VERSION)/site-packages/torch/lib -lc10 -ltorch_python
 
 # Rule to create the build directory if it doesn't exist
 $(shell mkdir -p $(BUILD_DIR))
 
 SOURCES_GRIDENCODER := bindings.cpp gridencoder.dp.cpp
-SOURCES_TEST := bindings_test.cpp matrix_multiplication.cpp
 
 # List of object files for gridencoder module
 OBJECTS_GRIDENCODER := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(SOURCES_GRIDENCODER))
 
-# List of object files for test module
-OBJECTS_TEST := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(SOURCES_TEST))
-
 # Target dynamic library for gridencoder module
 GRIDENCODER_LIB := _gridencoder_dpcpp.so
 
-# Target dynamic library for test module
-TEST_LIB := _test_dpcpp.so
-
-TARGET_LIBS = $(GRIDENCODER_LIB) $(TEST_LIB)
+TARGET_LIBS = $(GRIDENCODER_LIB)
 
 # Rule for creating the build directory
 $(shell mkdir -p $(BUILD_DIR))
@@ -69,17 +63,11 @@ $(BUILD_DIR)/%.o: %.cpp
 # Default target
 .PHONY: all
 all: $(GRIDENCODER_LIB)
-ifeq ($(BUILD_TEST_MODULE), 1)
-all: $(TEST_LIB)
-endif
 
 $(GRIDENCODER_LIB): $(OBJECTS_GRIDENCODER)
 	$(CXX) $(LDFLAGS) -shared $^ -o $@
 
-$(TEST_LIB): $(OBJECTS_TEST)
-	$(CXX) $(LDFLAGS) -shared $^ -o $@
-
 .PHONY: clean
 clean:
-	rm -rf $(BUILD_DIR) $(GRIDENCODER_LIB) $(TEST_LIB)
+	rm -rf $(BUILD_DIR) $(GRIDENCODER_LIB)
 

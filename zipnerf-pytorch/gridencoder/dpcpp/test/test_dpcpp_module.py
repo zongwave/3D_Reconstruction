@@ -6,23 +6,9 @@ import sys
 import os
 import torch
 
-dpcpp_path = os.path.dirname(os.path.abspath(__file__))
-sys.path.append(dpcpp_path)
-
-# Check if the file exists
-if os.path.exists(dpcpp_path):
-    print("Module file eixists at the specified path.")
-else:
-    print("Module file does not eixist at the specified path.")
-
-sys.path.append(dpcpp_path)
-from build_dpcpp_backend import compile_backend
-
-devicetype = 'cuda'
-compile_backend(build_test=True, device=devicetype)
-
 import _test_dpcpp as _dpcpp_backend
 
+devicetype = 'cuda'
 
 # Create input matrices A and B
 # Define the dimensions of matrixA and matrixB

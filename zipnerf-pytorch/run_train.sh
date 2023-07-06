@@ -1,15 +1,24 @@
 #!/bin/bash
 
+# Function to handle the interrupt signal
+cleanup() {
+    echo " Stopping the training process with PID: $PID ..."
+    kill $PID  # Kill the background process
+    exit 0
+}
+
+trap cleanup INT
+
 SCENE=garden
-if [ "x$1" != "x" ]; then
-    SCENE=$1
+if [ "x$2" != "x" ]; then
+    SCENE=$2
 fi
 DATA_ROOT=data/360_v2
 DATA_DIR="$DATA_ROOT"/"$SCENE"
 
 BACKEND=dpcpp
-if [ "x$2" != "x" ]; then
-    BACKEND=$2
+if [ "x$1" != "x" ]; then
+    BACKEND=$1
 fi
 EXPERIMENT=360_v2/"$SCENE"/"$BACKEND"
 
@@ -20,8 +29,11 @@ if [ "$BACKEND" == "dpcpp" ]; then
       --gin_bindings="Config.exp_name = '${EXPERIMENT}'" \
       --gin_bindings="Config.dpcpp_backend = True" \
       --gin_bindings="Config.factor = 4" \
-      --gin_bindings="Config.batch_size = 4096" \
-      --gin_bindings="Config.render_chunk_size = 8192"
+      --gin_bindings="Config.batch_size = 1024" \
+      --gin_bindings="Config.train_render_every = 0" \
+      --gin_bindings="Config.render_chunk_size = 2048" &
+      PID=$!
+      wait $PID
 else
     python train.py \
       --gin_configs=configs/360.gin \
@@ -29,6 +41,9 @@ else
       --gin_bindings="Config.exp_name = '${EXPERIMENT}'" \
       --gin_bindings="Config.dpcpp_backend = False" \
       --gin_bindings="Config.factor = 4" \
-      --gin_bindings="Config.batch_size = 4096" \
-      --gin_bindings="Config.render_chunk_size = 8192"
+      --gin_bindings="Config.batch_size = 1024" \
+      --gin_bindings="Config.train_render_every = 0" \
+      --gin_bindings="Config.render_chunk_size = 2048" &
+      PID=$!
+      wait $PID
 fi

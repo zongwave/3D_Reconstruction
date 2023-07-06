@@ -1,5 +1,7 @@
 import numpy as np
 
+import os
+
 import torch
 import torch.nn as nn
 from torch.autograd import Function
@@ -67,9 +69,7 @@ class _grid_encode(Function):
         else:
             dy_dx = None
 
-        #print(f"torch.is_autocast_enabled(): {torch.is_autocast_enabled()}, embeddings dtype: {embeddings.dtype}, gridtype: {gridtype}, align_corners: {align_corners}, interpolation: {interpolation}")
         #print(f"B batch size: {B}, D coord dim: {D}, C embedding dim for each level: {C}, L levels: {L}, S resolution multiplier at each level: {S}, H base resolution: {H}")
-
         _backend.grid_encode_forward(inputs, embeddings, offsets, outputs, B, D, C, L, S, H, dy_dx, gridtype, align_corners, interpolation)
 
         # permute back to [B, L * C]
@@ -108,8 +108,57 @@ class _grid_encode(Function):
         return grad_inputs, grad_embeddings, None, None, None, None, None, None, None
         
 
-
 grid_encode = _grid_encode.apply
+
+
+def save_encoder_data(inputs, outputs, dpcpp_backend, iteration = 1, sampling_rate = 1):
+    # Save the outputs only if the file has not been saved yet
+    # Convert the outputs tensor to a NumPy array
+    outputs_np = outputs.detach().cpu().numpy()
+    inputs_np = inputs.detach().cpu().numpy()
+
+    # Sample the data based on the shape[0] dimension
+    num_samples = outputs_np.shape[0]
+    sampled_indices = np.arange(0, num_samples, sampling_rate)
+    outputs_np = outputs_np[sampled_indices]
+
+    num_samples = inputs_np.shape[0]
+    sampled_indices = np.arange(0, num_samples, sampling_rate)
+    inputs_np = inputs_np[sampled_indices]
+
+    # Define the file names based on the backend
+    if dpcpp_backend:
+        file_prefix = 'dpcpp'
+    else:
+        file_prefix = 'cuda'
+
+    # Define the file paths
+    outputs_file = f'dump_gridencoder_{iteration}_iter_outputs_{outputs_np.shape[1]}_{file_prefix}.npz'
+    inputs_file = f'dump_gridencoder_{iteration}_iter_intputs_{outputs_np.shape[1]}_{file_prefix}.npz'
+
+    # Check if the file exists
+    if os.path.exists(outputs_file):
+        # Append the data to the existing file
+        with np.load(outputs_file) as data:
+            existing_outputs = data['outputs']
+
+        outputs_np = np.concatenate([existing_outputs, outputs_np], axis=0)
+        np.savez_compressed(outputs_file, **{'outputs': outputs_np})
+    else:
+        # Save the NumPy array to new files
+        np.savez_compressed(outputs_file, **{'outputs': outputs_np})
+
+    if os.path.exists(inputs_file):
+        with np.load(inputs_file) as data:
+            existing_inputs = data['inputs']
+
+        inputs_np = np.concatenate([existing_inputs, inputs_np], axis=0)
+
+        # Save the NumPy array to the existing file
+        np.savez_compressed(inputs_file, **{'inputs': inputs_np})
+    else:
+        # Save the NumPy array to new files
+        np.savez_compressed(inputs_file, **{'inputs': inputs_np})
 
 
 class GridEncoder(nn.Module):
@@ -142,7 +191,7 @@ class GridEncoder(nn.Module):
         self.init_std = init_std
 
         self.dpcpp_backend = dpcpp_backend
-        self.file_saved = False  # Flag to track if the file has been saved
+        self.save_iteration = 0  # Flag to track if the file has been saved
 
         # allocate parameters
         resolutions = []
@@ -165,20 +214,21 @@ class GridEncoder(nn.Module):
             idx[offsets[i]:offsets[i+1]] = i
         self.register_buffer('idx', idx)
         self.register_buffer('grid_sizes', torch.from_numpy(np.array(resolutions, dtype=np.int32)))
-        
+
         self.n_params = offsets[-1] * level_dim
 
         # parameters
         self.embeddings = nn.Parameter(torch.empty(offset, level_dim))
-
         self.reset_parameters()
-    
+
+
     def reset_parameters(self):
         std = self.init_std
         self.embeddings.data.uniform_(-std, std)
 
+
     def __repr__(self):
-        return f"GridEncoder: input_dim={self.input_dim} num_levels={self.num_levels} level_dim={self.level_dim} resolution={self.base_resolution} -> {int(round(self.base_resolution * self.per_level_scale ** (self.num_levels - 1)))} per_level_scale={self.per_level_scale:.4f} params={tuple(self.embeddings.shape)} gridtype={self.gridtype} align_corners={self.align_corners} interpolation={self.interpolation}"
+        return f"GridEncoder: input_dim={self.input_dim} num_levels={self.num_levels} level_dim={self.level_dim} resolution={self.base_resolution} -> {int(round(self.base_resolution * self.per_level_scale ** (self.num_levels - 1)))} per_level_scale={self.per_level_scale:.4f} params={tuple(self.embeddings.shape)} gridtype={self.gridtype} align_corners={self.align_corners} interpolation={self.interpolation} dpcpp_backend={self.dpcpp_backend} embeddings grad={self.embeddings.grad} embeddings={self.embeddings}"
     
     def forward(self, inputs, bound=1):
         # inputs: [..., input_dim], normalized real world positions in [-bound, bound]
@@ -193,18 +243,10 @@ class GridEncoder(nn.Module):
 
         outputs = grid_encode(inputs, self.embeddings, self.offsets, self.per_level_scale, self.base_resolution, inputs.requires_grad, self.gridtype_id, self.align_corners, self.interp_id)
 
-        # Save the outputs only if the file has not been saved yet
-        if not self.file_saved:
-            # Convert the outputs tensor to a NumPy array
-            outputs_np = outputs.detach().cpu().numpy()
-
-            # Save the NumPy array to a file
-            if self.dpcpp_backend:
-                np.save('dpcpp_outputs.npy', outputs_np)
-            else:
-                np.save('cuda_outputs.npy', outputs_np)
-
-            self.file_saved = True  # Update the flag to indicate that the file has been saved
+        iteration = 0
+        if self.save_iteration < iteration:
+            save_encoder_data(inputs, outputs, self.dpcpp_backend, iteration, sampling_rate = 1)
+            self.save_iteration += 1
 
         outputs = outputs.view(prefix_shape + [self.output_dim])
 

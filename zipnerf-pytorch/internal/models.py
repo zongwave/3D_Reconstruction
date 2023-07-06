@@ -330,7 +330,7 @@ class MLP(nn.Module):
     rgb_bias: float = 0.  # The shift added to raw colors pre-activation.
     rgb_padding: float = 0.001  # Padding added to the RGB outputs.
     enable_pred_normals: bool = False  # If True compute predicted normals.
-    disable_density_normals: bool = False  # If True don't compute normals.
+    disable_density_normals: bool = True  # If True don't compute normals.
     disable_rgb: bool = False  # If True don't output RGB.
     warp_fn = 'contract'
     num_glo_features: int = 0  # GLO vector length, disabled if 0.

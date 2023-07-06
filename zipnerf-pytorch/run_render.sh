@@ -1,15 +1,15 @@
 #!/bin/bash
 
 SCENE=garden
-if [ "x$1" != "x" ]; then
-    SCENE=$1
+if [ "x$2" != "x" ]; then
+    SCENE=$2
 fi
 DATA_ROOT=data/360_v2
 DATA_DIR="$DATA_ROOT"/"$SCENE"
 
 BACKEND=dpcpp
-if [ "x$2" != "x" ]; then
-    BACKEND=$2
+if [ "x$1" != "x" ]; then
+    BACKEND=$1
 fi
 EXPERIMENT=360_v2/"$SCENE"/"$BACKEND"
 
