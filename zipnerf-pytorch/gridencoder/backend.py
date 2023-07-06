@@ -52,7 +52,7 @@ else:
 sys.path.append(dpcpp_path)
 from .dpcpp.build_dpcpp_backend import compile_backend
 
-compile_backend(build_test=False)
+compile_backend(device='cuda')
 
 import _gridencoder_dpcpp as _dpcpp_backend
 

@@ -26,7 +26,7 @@ class Config:
     seed = 0
     dataset_loader: str = 'llff'  # The type of dataset loader to use.
     batching: str = 'all_images'  # Batch composition, [single_image, all_images].
-    batch_size: int = 2 ** 16  # The number of rays/pixels in each batch.
+    batch_size: int = 2 ** 10  # The number of rays/pixels in each batch.
     patch_size: int = 1  # Resolution of patches sampled for training batches.
     factor: int = 4  # The downsample factor of images, 0 for no downsampling.
     multiscale: bool = False  # use multiscale data for training.
@@ -46,9 +46,9 @@ class Config:
     near: float = 2.  # Near plane distance.
     far: float = 6.  # Far plane distance.
     exp_name: str = "test"  # experiment name
-    data_dir: Optional[str] = "data/360_v2/bicycle"  # Input data directory.
+    data_dir: Optional[str] = "data/360_v2/garden"  # Input data directory.
     vocab_tree_path: Optional[str] = None  # Path to vocab tree for COLMAP.
-    render_chunk_size: int = 65536  # Chunk size for whole-image renderings.
+    render_chunk_size: int = 4096  # Chunk size for whole-image renderings.
     num_showcase_images: int = 5  # The number of test-set images to showcase.
     deterministic_showcase: bool = True  # If True, showcase the same images.
     vis_num_rays: int = 16  # The number of rays to visualize.

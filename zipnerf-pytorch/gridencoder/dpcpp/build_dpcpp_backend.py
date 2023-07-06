@@ -3,12 +3,10 @@
 import os
 import subprocess
 
-def compile_backend(build_test=False, device='cuda'):
+def compile_backend(device='cuda'):
     try:
         makefile_dir = os.path.dirname(os.path.abspath(__file__))
         make_command = ['make']
-        if build_test:
-            make_command.append('BUILD_TEST_MODULE=1')
         if device == 'cuda':
             make_command.append('DEVICE=NVIDIA_GPU')
         if device == 'intel':
