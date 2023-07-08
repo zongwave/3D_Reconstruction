@@ -29,7 +29,7 @@ if [ "$BACKEND" == "dpcpp" ]; then
       --gin_bindings="Config.exp_name = '${EXPERIMENT}'" \
       --gin_bindings="Config.dpcpp_backend = True" \
       --gin_bindings="Config.factor = 4" \
-      --gin_bindings="Config.batch_size = 1024" \
+      --gin_bindings="Config.batch_size = 4096" \
       --gin_bindings="Config.train_render_every = 0" \
       --gin_bindings="Config.render_chunk_size = 2048" &
       PID=$!
@@ -41,7 +41,7 @@ else
       --gin_bindings="Config.exp_name = '${EXPERIMENT}'" \
       --gin_bindings="Config.dpcpp_backend = False" \
       --gin_bindings="Config.factor = 4" \
-      --gin_bindings="Config.batch_size = 1024" \
+      --gin_bindings="Config.batch_size = 4096" \
       --gin_bindings="Config.train_render_every = 0" \
       --gin_bindings="Config.render_chunk_size = 2048" &
       PID=$!

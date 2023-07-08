@@ -3,6 +3,8 @@ import numpy as np
 import os
 import sys
 
+import time
+
 import torch
 import torch.nn as nn
 from torch.autograd import Function
@@ -74,10 +76,13 @@ class _grid_encode(Function):
         else:
             dy_dx = None
 
+        time.sleep(0.06)
 
-        test_grid_encode_forward()
+        #out_cuda = torch.empty(L, B, C, device=inputs.device, dtype=embeddings.dtype)
+        #out_dpcpp = torch.empty(L, B, C, device=inputs.device, dtype=embeddings.dtype)
+        #test_grid_encode_forward(inputs, embeddings, offsets, out_cuda, out_dpcpp)
 
-        #print(f"B batch size: {B}, D coord dim: {D}, C embedding dim for each level: {C}, L levels: {L}, S resolution multiplier at each level: {S}, H base resolution: {H}")
+        #print(f"GridEncoder forward: B batch size: {B}, D coord dim: {D}, C embedding dim for each level: {C}, L levels: {L}, S resolution multiplier at each level: {S}, H base resolution: {H}")
         _backend.grid_encode_forward(inputs, embeddings, offsets, outputs, B, D, C, L, S, H, dy_dx, gridtype, align_corners, interpolation)
 
         # permute back to [B, L * C]
@@ -102,6 +107,7 @@ class _grid_encode(Function):
         grad = grad.view(B, L, C).permute(1, 0, 2).contiguous()
 
         grad_embeddings = torch.zeros_like(embeddings)
+        time.sleep(0.06)
 
         if dy_dx is not None:
             grad_inputs = torch.zeros_like(inputs, dtype=embeddings.dtype)
@@ -272,11 +278,6 @@ class GridEncoder(nn.Module):
         inputs = inputs.view(-1, self.input_dim)
 
         outputs = grid_encode(inputs, self.embeddings, self.offsets, self.per_level_scale, self.base_resolution, inputs.requires_grad, self.gridtype_id, self.align_corners, self.interp_id)
-
-        if self.save_iteration < 0:
-            save_encoder_data(inputs, outputs, self.embeddings, self.dpcpp_backend, self.save_iteration, sampling_rate = 1)
-            self.save_iteration += 1
-
         outputs = outputs.view(prefix_shape + [self.output_dim])
 
         #print('outputs', outputs.shape, outputs.dtype, outputs.min().item(), outputs.max().item())
