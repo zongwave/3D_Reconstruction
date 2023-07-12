@@ -14,4 +14,6 @@ void grid_encode_backward(const at::Tensor grad, const at::Tensor inputs, const 
 
 void grad_total_variation(const at::Tensor inputs, const at::Tensor embeddings, at::Tensor grad, const at::Tensor offsets, const float weight, const uint32_t B, const uint32_t D, const uint32_t C, const uint32_t L, const float S, const uint32_t H, const uint32_t gridtype, const bool align_corners);
 
+bool is_dpcpp_backend() { return false; };
+
 #endif

@@ -433,22 +433,16 @@ void kernel_grid_wrapper(const float *inputs, const scalar_t *embeddings,
     sycl::queue &q_ct1 = dev_ct1.default_queue();
 
     //static constexpr uint32_t N_THREAD = 512;
-    static constexpr uint32_t N_THREAD = 256;
+    static constexpr uint32_t N_THREAD = 512;
 
     const sycl::range<3> blocks_hashgrid = {1, L, div_round_up(B, N_THREAD)};
     const sycl::range<3> global_hashgrid = {1, L, div_round_up(B, N_THREAD)};
     const sycl::range<3> local_hashgrid = {1, 1, N_THREAD};
 
     switch (C) {
-        /*
-        DPCT1049:0: The work-group size passed to the SYCL kernel may exceed the
-        limit. To get the device limit, query info::device::max_work_group_size.
-        Adjust the work-group size if needed.
-        */
         case 1:
             q_ct1.submit([&](sycl::handler& h) {
                 sycl::stream out(1024, 256, h);
-                //out << "" << sycl::endl;
                 h.parallel_for(
                     sycl::nd_range<3>(blocks_hashgrid * sycl::range<3>(1, 1, N_THREAD), local_hashgrid),
                     [=](sycl::nd_item<3> item_ct1) {
@@ -458,11 +452,6 @@ void kernel_grid_wrapper(const float *inputs, const scalar_t *embeddings,
                 });
             });
             break;
-        /*
-        DPCT1049:1: The work-group size passed to the SYCL kernel may exceed the
-        limit. To get the device limit, query info::device::max_work_group_size.
-        Adjust the work-group size if needed.
-        */
         case 2: q_ct1.parallel_for(
             sycl::nd_range<3>(blocks_hashgrid * sycl::range<3>(1, 1, N_THREAD),
                               sycl::range<3>(1, 1, N_THREAD)),
@@ -472,11 +461,6 @@ void kernel_grid_wrapper(const float *inputs, const scalar_t *embeddings,
                     gridtype, align_corners, interp, item_ct1);
             });
             break;
-        /*
-        DPCT1049:2: The work-group size passed to the SYCL kernel may exceed the
-        limit. To get the device limit, query info::device::max_work_group_size.
-        Adjust the work-group size if needed.
-        */
         case 4:
             q_ct1.parallel_for(
             sycl::nd_range<3>(blocks_hashgrid * sycl::range<3>(1, 1, N_THREAD),
@@ -487,11 +471,6 @@ void kernel_grid_wrapper(const float *inputs, const scalar_t *embeddings,
                     gridtype, align_corners, interp, item_ct1);
             });
             break;
-        /*
-        DPCT1049:3: The work-group size passed to the SYCL kernel may exceed the
-        limit. To get the device limit, query info::device::max_work_group_size.
-        Adjust the work-group size if needed.
-        */
         case 8: q_ct1.parallel_for(
             sycl::nd_range<3>(blocks_hashgrid * sycl::range<3>(1, 1, N_THREAD),
                               sycl::range<3>(1, 1, N_THREAD)),
@@ -537,7 +516,7 @@ void kernel_grid_backward_wrapper(
 
     dpct::device_ext &dev_ct1 = dpct::get_current_device();
     sycl::queue &q_ct1 = dev_ct1.default_queue();
-    static constexpr uint32_t N_THREAD = 256;
+    static constexpr uint32_t N_THREAD = 512;
 
     const uint32_t N_C = std::min(2u, C); // n_features_per_thread
     const sycl::range<3> blocks_hashgrid = {
@@ -828,7 +807,7 @@ void kernel_grad_tv_wrapper(const scalar_t *inputs, const scalar_t *embeddings,
     dpct::device_ext &dev_ct1 = dpct::get_current_device();
     sycl::queue &q_ct1 = dev_ct1.default_queue();
     //static constexpr uint32_t N_THREAD = 512;
-    static constexpr uint32_t N_THREAD = 256;
+    static constexpr uint32_t N_THREAD = 512;
 
     const sycl::range<3> blocks_hashgrid = {1, L, div_round_up(B, N_THREAD)};
     switch (C) {
