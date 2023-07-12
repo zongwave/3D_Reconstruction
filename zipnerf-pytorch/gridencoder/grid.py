@@ -76,7 +76,8 @@ class _grid_encode(Function):
         else:
             dy_dx = None
 
-        time.sleep(0.06)
+        if _backend.is_dpcpp_backend() is True:
+            torch.cuda.synchronize()
 
         #out_cuda = torch.empty(L, B, C, device=inputs.device, dtype=embeddings.dtype)
         #out_dpcpp = torch.empty(L, B, C, device=inputs.device, dtype=embeddings.dtype)
@@ -107,7 +108,9 @@ class _grid_encode(Function):
         grad = grad.view(B, L, C).permute(1, 0, 2).contiguous()
 
         grad_embeddings = torch.zeros_like(embeddings)
-        time.sleep(0.06)
+
+        if _backend.is_dpcpp_backend() is True:
+            torch.cuda.synchronize()
 
         if dy_dx is not None:
             grad_inputs = torch.zeros_like(inputs, dtype=embeddings.dtype)
