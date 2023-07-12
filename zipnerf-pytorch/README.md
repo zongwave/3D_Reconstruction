@@ -31,10 +31,13 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   export LD_LIBRARY_PATH=$DPCPP_HOME/llvm/build/lib:$LD_LIBRARY_PATH
   ```
 
-  #### Enable DPCPP backend training & rendering
+  #### Enable DPCPP & CUDA backend training & rendering
   ```
-    bash ./run_train.sh garden dpcpp
-    bash ./run_render.sh garden dpcpp
+    bash ./run_train.sh dpcpp [garden]
+    bash ./run_render.sh dpcpp [garden]
+
+    bash ./run_train.sh cuda [garden]
+    bash ./run_render.sh cuda [garden]
   ```
 
 
