@@ -34,12 +34,12 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   #### Enable DPCPP & CUDA backend training & rendering
   ```
     cd gridencoder/dpcpp && make
-    bash ./run_train.sh dpcpp [garden]
-    bash ./run_render.sh dpcpp [garden]
+    bash ./run_train.sh dpcpp
+    bash ./run_render.sh dpcpp
 
     pip install gridencoder
-    bash ./run_train.sh cuda [garden]
-    bash ./run_render.sh cuda [garden]
+    bash ./run_train.sh cuda
+    bash ./run_render.sh cuda
   ```
 
 
