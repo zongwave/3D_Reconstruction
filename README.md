@@ -31,6 +31,16 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   export LD_LIBRARY_PATH=$DPCPP_HOME/llvm/build/lib:$LD_LIBRARY_PATH
   ```
 
+  #### Prepare training image set
+  ```
+  mkdir data && cd data
+  wget http://storage.googleapis.com/gresearch/refraw360/360_v2.zip
+  mkdir 360_v2
+  unzip 360_v2.zip -d 360_v2
+  mv 360_v2 data
+  rm 360_v2.zip
+  ```
+
   #### Training & Rendering with DPCPP/CUDA backend
   ```
     cd gridencoder/dpcpp && make
