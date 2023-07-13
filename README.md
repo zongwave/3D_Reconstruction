@@ -33,11 +33,16 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
 
   #### Enable DPCPP/CUDA backend training & rendering
   ```
-    bash ./run_train.sh dpcpp[cuda]
-    bash ./run_render.sh dpcpp[cuda]
+    cd gridencoder/dpcpp && make
+    bash ./run_train.sh dpcpp
+    bash ./run_render.sh dpcpp
   ```
 
-
+  ```
+    pip install gridencoder
+    bash ./run_train.sh cuda
+    bash ./run_render.sh cuda
+  ```
 
 
 ## News
