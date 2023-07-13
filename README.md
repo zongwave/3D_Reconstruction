@@ -31,7 +31,7 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   export LD_LIBRARY_PATH=$DPCPP_HOME/llvm/build/lib:$LD_LIBRARY_PATH
   ```
 
-  #### Enable DPCPP/CUDA backend training & rendering
+  #### Training & Rendering with DPCPP/CUDA backend
   ```
     cd gridencoder/dpcpp && make
     bash ./run_train.sh dpcpp
