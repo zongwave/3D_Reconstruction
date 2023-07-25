@@ -31,6 +31,17 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   export LD_LIBRARY_PATH=$DPCPP_HOME/llvm/build/lib:$LD_LIBRARY_PATH
   ```
 
+  #### Build DPC++ toolchain with support for Intel platforms 
+  ```
+  git clone --config core.autocrlf=false https://github.com/intel/llvm -b sycl
+  
+  python $DPCPP_HOME/llvm/buildbot/configure.py
+  python $DPCPP_HOME/llvm/buildbot/compile.py
+  
+  export PATH=$DPCPP_HOME/llvm/build/bin:$PATH
+  export LD_LIBRARY_PATH=$DPCPP_HOME/llvm/build/lib:$LD_LIBRARY_PATH
+  ```
+
   #### Prepare training image set
   ```
   mkdir data && cd data
@@ -44,6 +55,18 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   #### Training & Rendering with DPCPP & CUDA backend
   ```
     cd gridencoder/dpcpp && make
+    bash ./run_train.sh dpcpp
+    bash ./run_render.sh dpcpp
+  ```
+  ```
+    pip install gridencoder
+    bash ./run_train.sh cuda
+    bash ./run_render.sh cuda
+  ```
+
+  #### Training & Rendering with DPCPP on Intel GPUs 
+  ```
+    cd gridencoder/dpcpp && make DEVICE=INTEL_GPU
     bash ./run_train.sh dpcpp
     bash ./run_render.sh dpcpp
   ```

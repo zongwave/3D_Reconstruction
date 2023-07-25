@@ -16,4 +16,13 @@ void grad_total_variation(const at::Tensor inputs, const at::Tensor embeddings, 
 
 bool is_dpcpp_backend() { return true; };
 
+auto get_gpu_vendor()
+{
+#if INTEL_GPU == 1
+    return std::string("intel");
+#elif NVIDIA_GPU == 1
+    return std::string("nvidia");
+#endif
+}
+
 #endif

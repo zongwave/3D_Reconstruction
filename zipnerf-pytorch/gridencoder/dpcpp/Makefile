@@ -18,13 +18,17 @@ CXX := clang++ -fsycl -fsycl-targets=$(SYCLTARGETS) -Xclang -fdenormal-fp-math=i
 LD := ld
 SOURCES := $(wildcard *.cpp)
 
+ifeq ($(DEVICE), INTEL_GPU)
+CXX += -Xs "-device dg2" -v
+endif
+
 # Output directory for .o files and dynamic library
 BUILD_DIR = build
 
 SOFLAGS = -shared
 
 CONDA_ENV = $(CONDA_PREFIX)
-PYTHON_VERSION = $(shell python -c "import sys; print(sys.version[:3])")
+PYTHON_VERSION = $(shell python -c 'import sys; print(str(sys.version_info[0]) + "." + str(sys.version_info[1]))')
 
 INC_PATH = -I$(CONDA_ENV)/include/python$(PYTHON_VERSION)
 INC_PATH += -I$(CONDA_ENV)/lib/python$(PYTHON_VERSION)/site-packages/torch/include/torch/csrc/api/include
