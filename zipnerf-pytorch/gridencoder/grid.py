@@ -3,8 +3,6 @@ import numpy as np
 import os
 import sys
 
-import time
-
 import torch
 import torch.nn as nn
 from torch.autograd import Function
@@ -14,7 +12,6 @@ from torch.cuda.amp import custom_bwd, custom_fwd
 cur_path = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(cur_path)
 
-from dpcpp.test.test_gridencoder import test_grid_encode_forward
 
 def import_gridencoder_backend(dpcpp_backend):
 
@@ -111,10 +108,6 @@ class _grid_encode(Function):
         else:
             dy_dx = None
 
-        #out_cuda = torch.empty(L, B, C, device=inputs.device, dtype=embeddings.dtype)
-        #out_dpcpp = torch.empty(L, B, C, device=inputs.device, dtype=embeddings.dtype)
-        #test_grid_encode_forward(inputs, embeddings, offsets, out_cuda, out_dpcpp)
-
         #print(f"GridEncoder forward: B batch size: {B}, D coord dim: {D}, C embedding dim for each level: {C}, L levels: {L}, S resolution multiplier at each level: {S}, H base resolution: {H}")
         backend.synchronize()
         backend.funcs.grid_encode_forward(inputs, embeddings, offsets, outputs, B, D, C, L, S, H, dy_dx, gridtype, align_corners, interpolation)
@@ -158,76 +151,6 @@ class _grid_encode(Function):
 
 
 grid_encode = _grid_encode.apply
-
-
-def save_encoder_data(inputs, outputs, embeddings, dpcpp_backend, iteration = 1, sampling_rate = 1):
-
-    # Define the file names based on the backend
-    if dpcpp_backend:
-        file_prefix = 'dpcpp'
-    else:
-        file_prefix = 'cuda'
-
-    if inputs is None:
-        encode = 'false'
-    else:
-        encode = 'true'
-
-    embeddings_file = f'dump_embeddings_{embeddings.shape[0]}_{embeddings.shape[1]}_{iteration}_iter_encode_{encode}_{file_prefix}.pt'
-    if embeddings is not None and not os.path.exists(embeddings_file):
-        # Save the tensor to a file
-        torch.save(embeddings, embeddings_file)
-        print("embeddings_file saved successfully.")
-    else:
-        print("embeddings_file already exists. Skipping saving.")
-
-    if inputs is None or outputs is None:
-        return
-
-    # Save the outputs only if the file has not been saved yet
-    # Convert the outputs tensor to a NumPy array
-    outputs_np = outputs.detach().cpu().numpy()
-    inputs_np = inputs.detach().cpu().numpy()
-
-    # Sample the data based on the shape[0] dimension
-    num_samples = outputs_np.shape[0]
-    sampled_indices = np.arange(0, num_samples, sampling_rate)
-    outputs_np = outputs_np[sampled_indices]
-
-    num_samples = inputs_np.shape[0]
-    sampled_indices = np.arange(0, num_samples, sampling_rate)
-    inputs_np = inputs_np[sampled_indices]
-
-    print(f"============ save outputs shape:{outputs_np.shape} \n")
-    print(f"============ save inputs shape:{inputs_np.shape} \n")
-
-    # Define the file paths
-    outputs_file = f'dump_gridencoder_{iteration}_iter_outputs_{outputs_np.shape[1]}_{file_prefix}.npz'
-    inputs_file = f'dump_gridencoder_{iteration}_iter_intputs_{outputs_np.shape[1]}_{file_prefix}.npz'
-
-    # Check if the file exists
-    if os.path.exists(outputs_file):
-        # Append the data to the existing file
-        with np.load(outputs_file) as data:
-            existing_outputs = data['outputs']
-
-        outputs_np = np.concatenate([existing_outputs, outputs_np], axis=0)
-        np.savez_compressed(outputs_file, **{'outputs': outputs_np})
-    else:
-        # Save the NumPy array to new files
-        np.savez_compressed(outputs_file, **{'outputs': outputs_np})
-
-    if os.path.exists(inputs_file):
-        with np.load(inputs_file) as data:
-            existing_inputs = data['inputs']
-
-        inputs_np = np.concatenate([existing_inputs, inputs_np], axis=0)
-
-        # Save the NumPy array to the existing file
-        np.savez_compressed(inputs_file, **{'inputs': inputs_np})
-    else:
-        # Save the NumPy array to new files
-        np.savez_compressed(inputs_file, **{'inputs': inputs_np})
 
 
 class GridEncoder(nn.Module):
