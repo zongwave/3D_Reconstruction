@@ -32,7 +32,9 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   ```
 
   ##### Reference of DPCPP support of CUDA
-    https://github.com/intel/llvm/blob/sycl/sycl/doc/GetStartedGuide.md#build-dpc-toolchain-with-support-for-nvidia-cuda
+  https://github.com/intel/llvm/blob/sycl/sycl/doc/GetStartedGuide.md#build-dpc-toolchain-with-support-for-nvidia-cuda
+
+
 
 
   #### Build DPC++ toolchain with support for Intel platforms 
