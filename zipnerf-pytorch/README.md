@@ -31,6 +31,10 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   export LD_LIBRARY_PATH=$DPCPP_HOME/llvm/build/lib:$LD_LIBRARY_PATH
   ```
 
+  ##### Reference of DPCPP support of CUDA
+    https://github.com/intel/llvm/blob/sycl/sycl/doc/GetStartedGuide.md#build-dpc-toolchain-with-support-for-nvidia-cuda
+
+
   #### Build DPC++ toolchain with support for Intel platforms 
   ```
   git clone --config core.autocrlf=false https://github.com/intel/llvm -b sycl
@@ -69,11 +73,6 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
     cd gridencoder/dpcpp && make DEVICE=INTEL_GPU
     bash ./run_train.sh dpcpp
     bash ./run_render.sh dpcpp
-  ```
-  ```
-    pip install gridencoder
-    bash ./run_train.sh cuda
-    bash ./run_render.sh cuda
   ```
 
 ## News
