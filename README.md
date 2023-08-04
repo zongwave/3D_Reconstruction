@@ -1,59 +1,17 @@
+
+
+# Instrucion of Enable DPCPP backend for Zip-NeRF is under folder zipnerf-pytorch
+
+
+
+
+
 # ZipNeRF
 
 An unofficial pytorch implementation of 
 "Zip-NeRF: Anti-Aliased Grid-Based Neural Radiance Fields" 
 [https://arxiv.org/abs/2304.06706](https://arxiv.org/abs/2304.06706).
 This work is based on [multinerf](https://github.com/google-research/multinerf), so features in refnerf,rawnerf,mipnerf360 are also available.
-
-### Enable DPCPP backend for Zip-NeRF
-  
-  #### Install Intel DPCPP Toolkit
-  https://www.intel.com/content/www/us/en/developer/tools/oneapi/base-toolkit-download.html
-  ```
-   wget https://registrationcenter-download.intel.com/akdlm/IRC_NAS/7deeaac4-f605-4bcf-a81b-ea7531577c61/l_BaseKit_p_2023.1.0.46401_offline.sh
-
-   sudo sh ./l_BaseKit_p_2023.1.0.46401_offline.sh
-  ```
-  
-  #### Set DPCPP system variables
-  ```
-  source /opt/intel/oneapi/setvars.sh
-  ```
-  
-  #### Build DPC++ toolchain with support for NVIDIA CUDA
-  ```
-  git clone --config core.autocrlf=false https://github.com/intel/llvm -b sycl
-  
-  python $DPCPP_HOME/llvm/buildbot/configure.py --cuda
-  python $DPCPP_HOME/llvm/buildbot/compile.py
-  
-  export PATH=$DPCPP_HOME/llvm/build/bin:$PATH
-  export LD_LIBRARY_PATH=$DPCPP_HOME/llvm/build/lib:$LD_LIBRARY_PATH
-  ```
-
-  #### Prepare training image set
-  ```
-  mkdir data && cd data
-  wget http://storage.googleapis.com/gresearch/refraw360/360_v2.zip
-  mkdir 360_v2
-  unzip 360_v2.zip -d 360_v2
-  mv 360_v2 data
-  rm 360_v2.zip
-  ```
-
-  #### Training & Rendering with DPCPP/CUDA backend
-  ```
-    cd gridencoder/dpcpp && make
-    bash ./run_train.sh dpcpp
-    bash ./run_render.sh dpcpp
-  ```
-
-  ```
-    pip install gridencoder
-    bash ./run_train.sh cuda
-    bash ./run_render.sh cuda
-  ```
-
 
 ## News
 - (5.26) Implement the latest version of ZipNeRF [https://arxiv.org/abs/2304.06706](https://arxiv.org/abs/2304.06706).
