@@ -31,7 +31,7 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   export LD_LIBRARY_PATH=$DPCPP_HOME/llvm/build/lib:$LD_LIBRARY_PATH
   ```
 
-  ##### Reference of DPCPP support of CUDA
+  ##### Reference of DPCPP support for CUDA
   https://github.com/intel/llvm/blob/sycl/sycl/doc/GetStartedGuide.md#build-dpc-toolchain-with-support-for-nvidia-cuda
 
 
