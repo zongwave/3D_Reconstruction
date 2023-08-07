@@ -6,14 +6,15 @@ An unofficial pytorch implementation of
 This work is based on [multinerf](https://github.com/google-research/multinerf), so features in refnerf,rawnerf,mipnerf360 are also available.
 
 ### Enable DPCPP backend for Zip-NeRF
-  
-  #### Install Intel DPCPP Toolkit
-  https://www.intel.com/content/www/us/en/developer/tools/oneapi/base-toolkit-download.html
+  #### Install drvers, oneAPI and ipex for Intel GPUs
+  Following the steps in the below page to install gpu drivers, oneAPI BaseKit, and pytorch+ipex (abbr. intel-extension-for-pytorch):
+  https://intel.github.io/intel-extension-for-pytorch/xpu/latest/tutorials/installations/linux.html
+  For pytorch and Ipex versions, please install the version 1.13.120 with
   ```
-   wget https://registrationcenter-download.intel.com/akdlm/IRC_NAS/7deeaac4-f605-4bcf-a81b-ea7531577c61/l_BaseKit_p_2023.1.0.46401_offline.sh
-
-   sudo sh ./l_BaseKit_p_2023.1.0.46401_offline.sh
+  python -m pip install torch==1.13.0a0+git6c9b55e intel_extension_for_pytorch==1.13.120+xpu -f https://developer.intel.com/ipex-whl-stable-xpu
   ```
+  After the installation is done, make sure it is successfully by running the example provided by
+  https://github.com/intel/intel-extension-for-pytorch/tree/release/xpu/1.13.120#inference-on-gpu
   
   #### Set DPCPP system variables
   ```
