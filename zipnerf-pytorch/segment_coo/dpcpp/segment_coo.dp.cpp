@@ -3,8 +3,6 @@
 #include "segment_coo.h"
 #include "TensorInfo.h"
 
-//#include <ATen/cuda/CUDAContext.h>
-
 #include <ATen/ATen.h>
 #include "reducer.dp.hpp"
 #include "utils.dp.hpp"
@@ -271,7 +269,10 @@ segment_coo(torch::Tensor src, torch::Tensor index,
   auto avg_len = (float)E_2 / (float)N;
 
   auto index_info = getTensorInfo<int64_t, int>(index);
-  auto stream = at::cuda::getCurrentCUDAStream();
+  // auto stream = at::cuda::getCurrentCUDAStream();
+  dpct::device_ext &dev_ct1 = dpct::get_current_device();
+  sycl::queue stream = dev_ct1.get_queue();
+
   AT_DISPATCH_ALL_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, src.scalar_type(), "_", [&] {
     auto src_data = src.data_ptr<scalar_t>();
     auto out_data = out.data_ptr<scalar_t>();
@@ -421,7 +422,11 @@ torch::Tensor gather_coo(torch::Tensor src, torch::Tensor index,
   auto N = src.size(dim);
 
   auto index_info = getTensorInfo<int64_t, int>(index);
-  auto stream = at::cuda::getCurrentCUDAStream();
+  //auto stream = at::cuda::getCurrentCUDAStream();
+  //sycl::queue stream = get_queue()
+  dpct::device_ext &dev_ct1 = dpct::get_current_device();
+  sycl::queue stream = dev_ct1.get_queue();
+
   AT_DISPATCH_ALL_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, src.scalar_type(), "_", [&] {
     auto src_data = src.data_ptr<scalar_t>();
     auto out_data = out.data_ptr<scalar_t>();
