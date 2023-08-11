@@ -9,18 +9,18 @@
 __inline__ at::Half __shfl_up_sync(const unsigned mask,
                                               const at::Half var,
                                               const unsigned int delta) {
-  return __shfl_up_sync(mask, var.operator __half(), delta);
+  return __shfl_up_sync(mask, var.operator sycl::half(), delta);
 }
 
 __inline__ at::Half __shfl_down_sync(const unsigned mask,
                                                 const at::Half var,
                                                 const unsigned int delta) {
-  return __shfl_down_sync(mask, var.operator __half(), delta);
+  return __shfl_down_sync(mask, var.operator sycl::half(), delta);
 }
 
 #ifdef USE_ROCM
 __device__ __inline__ at::Half __ldg(const at::Half* ptr) {
-  return __ldg(reinterpret_cast<const __half*>(ptr));
+  return __ldg(reinterpret_cast<const sycl::half*>(ptr));
 }
 #define SHFL_UP_SYNC(mask, var, delta) __shfl_up(var, delta)
 #define SHFL_DOWN_SYNC(mask, var, delta) __shfl_down(var, delta)

@@ -53,7 +53,9 @@ uint32_t assumed;                                                              \
                                                                                \
 do {                                                                           \
 assumed = old;                                                                 \
-old = atomicCAS(address_as_ui, assumed, OP(val, (scalar)old));                 \
+old = dpct::atomic_compare_exchange_strong<                                    \
+    sycl::access::address_space::generic_space>(address_as_ui, assumed,        \
+                                                OP(val, (scalar)old));         \
 } while (assumed != old);                                                      \
 }                                                                              \
 };                                                                             \
@@ -66,7 +68,9 @@ unsigned long long assumed;                                                    \
                                                                                \
 do {                                                                           \
 assumed = old;                                                                 \
-old = atomicCAS(address_as_ull, assumed, OP(val, (scalar)old));                \
+old = dpct::atomic_compare_exchange_strong<                                    \
+    sycl::access::address_space::generic_space>(address_as_ull, assumed,       \
+    OP(val, (scalar)old));                                                     \
 } while (assumed != old);                                                      \
 }                                                                              \
 };                                                                             \
@@ -87,7 +91,9 @@ hsum.x = (size_t)address & 2 ? (old >> 16) : (old & 0xffff);                   \
 hsum = OP(hsum, val);                                                          \
 old = (size_t)address & 2 ? (old & 0xffff) | (hsum.x << 16)                    \
                           : (old & 0xffff0000) | hsum.x;                       \
-old = atomicCAS(address_as_ui, assumed, old);                                  \
+old = dpct::atomic_compare_exchange_strong<                                    \
+    sycl::access::address_space::generic_space>(address_as_ui, assumed,        \
+    old);                                                                      \
 } while (assumed != old);                                                      \
 }                                                                              \
 };                                                                             \
@@ -106,7 +112,9 @@ hsum.x = (size_t)address & 2 ? (old >> 16) : (old & 0xffff);                   \
 hsum = OP(hsum, val);                                                          \
 old = (size_t)address & 2 ? (old & 0xffff) | (hsum.x << 16)                    \
                           : (old & 0xffff0000) | hsum.x;                       \
-old = atomicCAS(address_as_ui, assumed, old);                                  \
+old = dpct::atomic_compare_exchange_strong<                                    \
+    sycl::access::address_space::generic_space>(address_as_ui, assumed,        \
+    old);                                                                      \
 } while (assumed != old);                                                      \
 }                                                                              \
 };                                                                             \
@@ -119,8 +127,9 @@ int assumed;                                                                   \
                                                                                \
 do {                                                                           \
 assumed = old;                                                                 \
-old = atomicCAS(address_as_i, assumed,                                         \
-                __float_as_int(OP(val, sycl::bit_cast<float>(assumed))));      \
+old = dpct::atomic_compare_exchange_strong<                                    \
+    sycl::access::address_space::generic_space>(address_as_i, assumed,         \
+    __float_as_int(OP(val, sycl::bit_cast<float>(assumed))));                  \
 } while (assumed != old);                                                      \
 }                                                                              \
 };                                                                             \
@@ -133,8 +142,9 @@ unsigned long long int assumed;                                                \
                                                                                \
 do {                                                                           \
 assumed = old;                                                                 \
-old = atomicCAS(address_as_ull, assumed,                                       \
-                __double_as_longlong(                                          \
+old = dpct::atomic_compare_exchange_strong<                                    \
+    sycl::access::address_space::generic_space>(address_as_ull, assumed,       \
+    __double_as_longlong(                                                      \
                     OP(val, sycl::bit_cast<double, long long>(assumed))));     \
 } while (assumed != old);                                                      \
 }                                                                              \
@@ -166,7 +176,7 @@ static inline void atomAdd(at::Half *address, at::Half val) {
   AtomicAddDecimalImpl<at::Half, sizeof(at::Half)>()(address, val);
 }
 #else
-static inline __device__ void atomAdd(at::Half *address, at::Half val) {
+static inline void atomAdd(at::Half *address, at::Half val) {
   atomicAdd(reinterpret_cast<__half *>(address), val);
 }
 #endif
@@ -176,7 +186,7 @@ static inline void atomAdd(float *address, float val) {
 }
 #if defined(DPCT_COMPATIBILITY_TEMP) &&                                        \
     (DPCT_COMPATIBILITY_TEMP < 600 || CUDA_VERSION < 8000)
-static inline __device__ void atomAdd(double *address, double val) {
+static inline void atomAdd(double *address, double val) {
   AtomicAddDecimalImpl<double, sizeof(double)>()(address, val);
 }
 #else
