@@ -16,6 +16,7 @@ from internal import checkpoints
 from internal import utils
 from internal import vis
 import numpy as np
+import lpips
 import torch
 import tensorboardX
 from torch.utils._pytree import tree_map
@@ -102,7 +103,7 @@ def main(unused_argv):
     model = accelerator.prepare(model)
 
     metric_harness = image.MetricHarness()
-
+    loss_fn_alex = lpips.LPIPS(net='alex')
     last_step = 0
     out_dir = os.path.join(config.exp_path,
                            'path_renders' if config.render_path else 'test_preds')
@@ -173,6 +174,13 @@ def main(unused_argv):
                     rgb_gt = crop_fn(rgb_gt)
 
                 metric = metric_harness(rgb, rgb_gt)
+                
+                img1 = torch.from_numpy(rgb).permute(2,0,1)
+                img2 = torch.from_numpy(rgb_gt).permute(2,0,1)
+                metric['lpips'] = float(loss_fn_alex(img1*2.0-1.0,img2*2.0-1.0))  # [0,1] -> [-1,1] 
+                
+                
+                
                 metric_cc = metric_harness(rgb_cc, rgb_gt)
 
                 if config.compute_disp_metrics:

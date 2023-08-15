@@ -15,6 +15,7 @@ import torch.nn.functional as F
 from torch.utils._pytree import tree_map
 from tqdm import tqdm
 from gridencoder import GridEncoder
+import time
 from torch_scatter import segment_coo
 
 gin.config.external_configurable(math.safe_exp, module='math')
@@ -107,6 +108,7 @@ class Model(nn.Module):
     Returns:
       ret: list, [*(rgb, distance, acc)]
     """
+        profiling={}
         device = batch['origins'].device
         if self.num_glo_features > 0:
             if not zero_glo:
@@ -142,8 +144,11 @@ class Model(nn.Module):
         ray_history = []
         renderings = []
         for i_level in range(self.num_levels):
+            function_profiling={}
             is_prop = i_level < (self.num_levels - 1)
             num_samples = self.num_prop_samples if is_prop else self.num_nerf_samples
+
+            mlpname = (('propmlp'+str(i_level)) if is_prop else 'mlp')
 
             # Dilate by some multiple of the expected span of each current interval,
             # with some bias added in.
@@ -183,6 +188,7 @@ class Model(nn.Module):
                 torch.full_like(sdist[..., :-1], -torch.inf))
 
             # Draw sampled intervals from each ray's current weights.
+            stime=time.time()
             sdist = stepfun.sample_intervals(
                 rand,
                 sdist,
@@ -190,7 +196,8 @@ class Model(nn.Module):
                 num_samples,
                 single_jitter=self.single_jitter,
                 domain=(init_s_near, init_s_far))
-
+            ttime=time.time()
+            function_profiling['profile.forward.sample_intervals/'+mlpname]=ttime-stime
             # Optimization will usually go nonlinear if you propagate gradients
             # through sampling.
             if self.stop_level_grad:
@@ -200,6 +207,7 @@ class Model(nn.Module):
             tdist = s_to_t(sdist)
 
             # Cast our rays, by turning our distance intervals into Gaussians.
+            stime=time.time()
             means, stds = render.cast_rays(
                 tdist,
                 batch['origins'],
@@ -208,11 +216,14 @@ class Model(nn.Module):
                 batch['radii'],
                 rand,
                 std_scale=self.std_scale)
+            ttime=time.time()
+            function_profiling['profile.forward.cast_rays/'+mlpname]=ttime-stime
 
             # Push our Gaussians through one of our two MLPs.
             mlp = (self.get_submodule(
                 f'prop_mlp_{i_level}') if self.distinct_prop else self.prop_mlp) if is_prop else self.nerf_mlp
-            ray_results = mlp(
+            stime=time.time()
+            ray_results,mlp_function_profiling = mlp(
                 rand,
                 means, stds,
                 viewdirs=batch['viewdirs'] if self.use_viewdirs else None,
@@ -220,14 +231,21 @@ class Model(nn.Module):
                 glo_vec=None if is_prop else glo_vec,
                 exposure=batch.get('exposure_values'),
             )
-
+            ttime=time.time()
+            function_profiling['profile.forward.mlpforward/'+mlpname]=ttime-stime
+            if self.config.enable_function_profiling:
+                for k,v in mlp_function_profiling.items():
+                    function_profiling['profile.forward.mlpforward.'+k+'/'+mlpname+'.forward']=v
             # Get the weights used by volumetric rendering (and our other losses).
+            stime=time.time()
             weights = render.compute_alpha_weights(
                 ray_results['density'],
                 tdist,
                 batch['directions'],
                 opaque_background=self.opaque_background,
             )[0]
+            ttime=time.time()
+            function_profiling['profile.forward.compute_alpha_weights/'+mlpname]=ttime-stime
 
             # Define or sample the background color for each ray.
             if self.bg_intensity_range[0] == self.bg_intensity_range[1]:
@@ -256,6 +274,7 @@ class Model(nn.Module):
                     ray_results['rgb'] *= scaling[..., None, :]
 
             # Render each ray.
+            stime=time.time()
             rendering = render.volumetric_rendering(
                 ray_results['rgb'],
                 weights,
@@ -268,6 +287,8 @@ class Model(nn.Module):
                     for k, v in ray_results.items()
                     if k.startswith('normals') or k in ['roughness']
                 })
+            ttime=time.time()
+            function_profiling['profile.forward.volumetric_rendering/'+mlpname]=ttime-stime
 
             if compute_extras:
                 # Collect some rays to visualize directly. By naming these quantities
@@ -284,7 +305,7 @@ class Model(nn.Module):
                 # Compute the hash decay loss for this level.
                 idx = mlp.encoder.idx
                 param = mlp.encoder.embeddings
-
+                stime=time.time()
                 if not self.config.dpcpp_backend:
                     loss_hash_decay = segment_coo(param ** 2,
                                                   idx,
@@ -301,12 +322,19 @@ class Model(nn.Module):
                         lst.append(torch.mean(param_square[offsets[i] : offsets[i+1]]))
                     means = torch.mean(torch.stack(lst))
                     ray_results['loss_hash_decay'] = means
-
+                ttime=time.time()
+                function_profiling['profile.forward.loss_hash_decay/'+mlpname]=ttime-stime
 
             renderings.append(rendering)
+            stime = time.time()
             ray_results['sdist'] = sdist.clone()
             ray_results['weights'] = weights.clone()
             ray_history.append(ray_results)
+            ttime = time.time()
+            function_profiling['profile.forward.res_clone/'+mlpname]=ttime-stime
+            if self.config.enable_function_profiling:
+                for k, y in function_profiling.items():
+                    profiling[k] = y if k not in profiling else profiling[k] + y
 
         if compute_extras:
             # Because the proposal network doesn't produce meaningful colors, for
@@ -321,7 +349,7 @@ class Model(nn.Module):
             for i in range(len(avg_rgbs)):
                 renderings[i]['ray_rgbs'] = avg_rgbs[i]
 
-        return renderings, ray_history
+        return renderings, ray_history, profiling
 
 
 class MLP(nn.Module):
@@ -447,16 +475,29 @@ class MLP(nn.Module):
     def predict_density(self, means, stds, rand=False, no_warp=False):
         """Helper function to output density."""
         # Encode input positions
+        function_profiling = {}
         if self.warp_fn is not None and not no_warp:
+            stime = time.time()
             means, stds = coord.track_linearize(self.warp_fn, means, stds)
+            ttime=time.time()
+            function_profiling['predict_density.track_linearize']=ttime-stime
+
             # contract [-2, 2] to [-1, 1]
             bound = 2
             means = means / bound
             stds = stds / bound
+        stime = time.time()
         features = self.encoder(means, bound=1).unflatten(-1, (self.encoder.num_levels, -1))
+        ttime=time.time()
+        function_profiling['predict_density.encoder']=ttime-stime
+        stime = time.time()
         weights = torch.erf(1 / torch.sqrt(8 * stds[..., None] ** 2 * self.encoder.grid_sizes ** 2))
         features = (features * weights[..., None]).mean(dim=-3).flatten(-2, -1)
+        ttime=time.time()
+        function_profiling['predict_density.get_weighted_feature']=ttime-stime
+        
         if self.scale_featurization:
+            stime = time.time()
             with torch.no_grad():
                 vl2mean = segment_coo((self.encoder.embeddings ** 2).sum(-1),
                                       self.encoder.idx,
@@ -466,12 +507,17 @@ class MLP(nn.Module):
                                       )
             featurized_w = (2 * weights.mean(dim=-2) - 1) * (self.encoder.init_std ** 2 + vl2mean).sqrt()
             features = torch.cat([features, featurized_w], dim=-1)
+            ttime = time.time()
+            function_profiling['predict_density.scale_featurization']=ttime-stime
+        stime = time.time()
         x = self.density_layer(features)
+        ttime = time.time()
+        function_profiling['predict_density.density_layer']=ttime-stime
         raw_density = x[..., 0]  # Hardcoded to a single channel.
         # Add noise to regularize the density predictions if needed.
         if rand and (self.density_noise > 0):
             raw_density += self.density_noise * torch.randn_like(raw_density)
-        return raw_density, x, means.mean(dim=-2)
+        return raw_density, x, means.mean(dim=-2),function_profiling
 
     def forward(self,
                 rand,
@@ -505,14 +551,15 @@ class MLP(nn.Module):
       normals_pred: [..., 3], or None.
       roughness: [..., 1], or None.
     """
+        get_density_stime = time.time()
         if self.disable_density_normals:
-            raw_density, x, means_contract = self.predict_density(means, stds, rand=rand, no_warp=no_warp)
+            raw_density, x, means_contract, function_profiling = self.predict_density(means, stds, rand=rand, no_warp=no_warp)
             raw_grad_density = None
             normals = None
         else:
             with torch.enable_grad():
                 means.requires_grad_(True)
-                raw_density, x, means_contract = self.predict_density(means, stds, rand=rand, no_warp=no_warp)
+                raw_density, x, means_contract, function_profiling = self.predict_density(means, stds, rand=rand, no_warp=no_warp)
                 d_output = torch.ones_like(raw_density, requires_grad=False, device=raw_density.device)
                 raw_grad_density = torch.autograd.grad(
                     outputs=raw_density,
@@ -541,7 +588,9 @@ class MLP(nn.Module):
 
         # Apply bias and activation to raw density
         density = F.softplus(raw_density + self.density_bias)
-
+        get_density_ttime = time.time()
+        function_profiling['get_density']=get_density_ttime-get_density_stime
+        get_rgb_stime = time.time()
         roughness = None
         if self.disable_rgb:
             rgb = torch.zeros(density.shape + (3,), device=density.device)
@@ -634,7 +683,8 @@ class MLP(nn.Module):
 
             # Apply padding, mapping color to [-rgb_padding, 1+rgb_padding].
             rgb = rgb * (1 + 2 * self.rgb_padding) - self.rgb_padding
-
+        get_rgb_ttime = time.time()
+        function_profiling['get_rgb']=get_rgb_ttime-get_rgb_stime
         return dict(
             coord=means_contract,
             density=density,
@@ -644,7 +694,7 @@ class MLP(nn.Module):
             normals=normals,
             normals_pred=normals_pred,
             roughness=roughness,
-        )
+        ), function_profiling
 
 
 @gin.configurable
@@ -707,7 +757,7 @@ def render_image(model,
         chunk_batch = tree_map(lambda r: r[start:stop], chunk_batch)
 
         with accelerator.autocast():
-            chunk_renderings, ray_history = model(rand,
+            chunk_renderings, ray_history, _ = model(rand,
                                                   chunk_batch,
                                                   train_frac=train_frac,
                                                   compute_extras=True,
