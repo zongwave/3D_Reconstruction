@@ -180,8 +180,10 @@ def main(unused_argv):
                 metric['lpips'] = float(loss_fn_alex(img1*2.0-1.0,img2*2.0-1.0))  # [0,1] -> [-1,1] 
                 
                 
-                
                 metric_cc = metric_harness(rgb_cc, rgb_gt)
+
+                img1 = torch.from_numpy(rgb_cc).permute(2,0,1)
+                metric_cc['lpips'] = float(loss_fn_alex(img1*2.0-1.0,img2*2.0-1.0))  # [0,1] -> [-1,1] 
 
                 if config.compute_disp_metrics:
                     for tag in ['mean', 'median']:
