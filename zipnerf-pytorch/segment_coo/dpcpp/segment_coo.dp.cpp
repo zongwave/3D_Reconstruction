@@ -14,14 +14,6 @@
 
 static bool select_device = false;
 
-// just for compatability of half precision in AT_DISPATCH_FLOATING_TYPES_AND_HALF... program will never reach here!
-inline at::Half atomicAdd(at::Half *address, at::Half val) {
-  // requires CUDA >= 10 and ARCH >= 70
-  // this is very slow compared to float or __half2, never use it.
-  //return atomicAdd(reinterpret_cast<__half*>(address), val);
-    return  (at::Half)0.0;
-}
-
 bool select_custom_device() {
     std::cout << "Select_custom_device " << std::endl;
 
