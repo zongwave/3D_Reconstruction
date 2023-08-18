@@ -56,6 +56,7 @@ class Config:
     vis_decimate: int = 0
 
     dpcpp_backend: bool = False  # If True, use DPC++ for the backend.
+    acc_sampler: bool = False
     enable_pytorch_profiler:bool = False
     enable_function_profiling:bool = True
 
@@ -66,7 +67,7 @@ class Config:
     resume_from_checkpoint: bool = True  # whether to resume from checkpoint.
     checkpoints_total_limit: int = 1
 
-    print_every: int = 100  # The number of steps between reports to tensorboard.
+    print_every: int = 1000  # The number of steps between reports to tensorboard.
     train_render_every: int = 500  # Steps between test set renders when training
     data_loss_type: str = 'charb'  # What kind of loss to use ('mse' or 'charb').
     charb_padding: float = 0.001  # The padding used for Charbonnier loss.

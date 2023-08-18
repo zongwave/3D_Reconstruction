@@ -8,6 +8,9 @@ from internal import ref_utils
 from internal import render
 from internal import stepfun
 from internal import utils
+
+from accsampling import occ_estimator
+
 import numpy as np
 import torch
 import torch.nn as nn
@@ -18,6 +21,7 @@ from gridencoder import GridEncoder
 import time
 from torch_scatter import segment_coo
 
+
 gin.config.external_configurable(math.safe_exp, module='math')
 
 
@@ -25,6 +29,7 @@ def set_kwargs(self, kwargs):
     for k, v in kwargs.items():
         setattr(self, k, v)
 
+train_step=0
 
 @gin.configurable
 class Model(nn.Module):
@@ -53,6 +58,7 @@ class Model(nn.Module):
     std_scale: float = 0.5
     prop_desired_grid_size = [512, 2048]
     dpcpp_backend: bool = False
+    estimator = None
 
     def __init__(self, config=None, **kwargs):
         super().__init__()
@@ -88,6 +94,9 @@ class Model(nn.Module):
             self.exposure_scaling_offsets = nn.Embedding(max_num_exposures, 3)
             torch.nn.init.zeros_(self.exposure_scaling_offsets.weight)
 
+        if self.config.acc_sampler:
+            self.estimator = occ_estimator.OccEstimator()
+
     def forward(
             self,
             rand,
@@ -108,6 +117,7 @@ class Model(nn.Module):
     Returns:
       ret: list, [*(rgb, distance, acc)]
     """
+        global train_step
         profiling={}
         device = batch['origins'].device
         if self.num_glo_features > 0:
@@ -203,8 +213,36 @@ class Model(nn.Module):
             if self.stop_level_grad:
                 sdist = sdist.detach()
 
-            # Convert normalized distances to metric distances.
-            tdist = s_to_t(sdist)
+            #print(f"sdist shape:{sdist.shape}")
+
+            if self.config.acc_sampler:
+                if i_level == 0:
+                    rays_o = batch['origins'].view(-1, 3)
+                    rays_d = batch['directions'].view(-1, 3)
+                    near_plane = batch['near'].view(-1)[0].item()
+                    far_plane = batch['far'].view(-1)[0].item()
+
+                    self.estimator.update_esitmator(train_step)
+                    #print(f"train_frac: {train_frac}, train_step:{train_step}")
+                    train_step += 1
+                    s_starts, s_ends, weights, _, _, _ = self.estimator.acc_sampling(rays_o=rays_o,
+                                                        rays_d=rays_d,
+                                                        near_plane=near_plane,
+                                                        far_plane=far_plane)
+
+                    valide_ray_counts = s_starts.shape[0]
+                    near = batch['near'][:valide_ray_counts, ...].to("cuda:0")
+                    far = batch['far'][:valide_ray_counts, ...].to("cuda:0")
+
+                    _, s_to_t = coord.construct_ray_warps(self.raydist_fn, near, far, self.power_lambda)
+                    tdist = s_to_t(s_ends) - s_to_t(s_starts)
+                    print(f"zipnerf sample_intervals t_starts: {tdist.shape}, {tdist}")
+                    print(f"zipnerf sample_intervals weights: {weights}, {weights}")
+            else:
+                # Convert normalized distances to metric distances.
+                tdist = s_to_t(sdist)
+            #print(f"Model forward: MLP name:{mlpname}, sdist.shape:{sdist.shape}, {sdist}")
+            #print(f"tdist shape:{tdist.shape}, {tdist}")
 
             # Cast our rays, by turning our distance intervals into Gaussians.
             stime=time.time()
@@ -215,7 +253,9 @@ class Model(nn.Module):
                 batch['cam_dirs'],
                 batch['radii'],
                 rand,
-                std_scale=self.std_scale)
+                std_scale=self.std_scale,
+                #acc_sampler=self.config.acc_sampler
+                )
             ttime=time.time()
             function_profiling['profile.forward.cast_rays/'+mlpname]=ttime-stime
 
@@ -223,6 +263,8 @@ class Model(nn.Module):
             mlp = (self.get_submodule(
                 f'prop_mlp_{i_level}') if self.distinct_prop else self.prop_mlp) if is_prop else self.nerf_mlp
             stime=time.time()
+            #print(f"Model forward: MLP name:{mlpname}, means.shape:{means.shape}, stds.shape:{stds.shape}")
+
             ray_results,mlp_function_profiling = mlp(
                 rand,
                 means, stds,
@@ -495,7 +537,8 @@ class MLP(nn.Module):
         features = (features * weights[..., None]).mean(dim=-3).flatten(-2, -1)
         ttime=time.time()
         function_profiling['predict_density.get_weighted_feature']=ttime-stime
-        
+
+        #print(f"==================MLP features shpae:{features.shape}")
         if self.scale_featurization:
             stime = time.time()
             with torch.no_grad():
@@ -551,6 +594,7 @@ class MLP(nn.Module):
       normals_pred: [..., 3], or None.
       roughness: [..., 1], or None.
     """
+        #print(f"MLP forward: means.shape:{means.shape}, stds.shape:{stds.shape}")
         get_density_stime = time.time()
         if self.disable_density_normals:
             raw_density, x, means_contract, function_profiling = self.predict_density(means, stds, rand=rand, no_warp=no_warp)
@@ -751,6 +795,7 @@ def render_image(model,
             chunk_batch = tree_map(lambda v: torch.cat([v, torch.zeros_like(v[-padding:])], dim=0), chunk_batch)
         else:
             padding = 0
+
         # After padding the number of chunk_rays is always divisible by host_count.
         rays_per_host = chunk_batch['origins'].shape[0] // accelerator.num_processes
         start, stop = global_rank * rays_per_host, (global_rank + 1) * rays_per_host

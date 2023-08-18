@@ -91,7 +91,7 @@ def cylinder_to_gaussian(d, t0, t1, radius, diag):
     return lift_gaussian(d, t_mean, t_var, r_var, diag)
 
 
-def cast_rays(tdist, origins, directions, cam_dirs, radii, rand=True, n=7, m=3, std_scale=0.5, **kwargs):
+def cast_rays(tdist, origins, directions, cam_dirs, radii, rand=True, n=7, m=3, std_scale=0.5, acc_sampler=False, **kwargs):
     """Cast rays (cone- or cylinder-shaped) and featurize sections of it.
 
   Args:
@@ -105,8 +105,13 @@ def cast_rays(tdist, origins, directions, cam_dirs, radii, rand=True, n=7, m=3, 
   Returns:
     a tuple of arrays of means and covariances.
   """
-    t0 = tdist[..., :-1, None]
-    t1 = tdist[..., 1:, None]
+    if acc_sampler:
+        t0 = tdist[::2]
+        t1 = tdist[1::2]
+    else:
+        t0 = tdist[..., :-1, None]
+        t1 = tdist[..., 1:, None]
+
     radii = radii[..., None]
 
     t_m = (t0 + t1) / 2
