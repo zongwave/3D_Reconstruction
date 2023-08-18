@@ -9,3 +9,14 @@ segment_coo(torch::Tensor src, torch::Tensor index,
 
 torch::Tensor gather_coo(torch::Tensor src, torch::Tensor index,
                         torch::optional<torch::Tensor> optional_out);
+
+bool is_dpcpp_backend() { return true; };
+
+auto get_gpu_vendor()
+{
+#if INTEL_GPU == 1
+    return std::string("intel");
+#elif NVIDIA_GPU == 1
+    return std::string("nvidia");
+#endif
+}

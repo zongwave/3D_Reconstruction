@@ -75,9 +75,8 @@ segment_coo_kernel(const scalar_t *src_data,
 #pragma unroll
     for (int i = 1; i < 32; i *= 2) {
       // Parallel reduction inside a single warp.
-      tmp = SHFL_UP_SYNC(FULL_MASK, val, i);
-      next_idx = dpct::experimental::shift_sub_group_right(
-          FULL_MASK, item_ct1.get_sub_group(), idx, i);
+      tmp = SHFL_UP_SYNC(FULL_MASK, val, i, item_ct1);
+      next_idx = SHFL_UP_SYNC(FULL_MASK, idx, i, item_ct1);
       if (lane_idx >= i && row_idx / D == (row_idx - i) / D) {
         assert(idx >= next_idx);
         if (idx == next_idx)
@@ -85,8 +84,7 @@ segment_coo_kernel(const scalar_t *src_data,
       }
     }
 
-    next_idx = dpct::experimental::shift_sub_group_left(
-        FULL_MASK, item_ct1.get_sub_group(), idx, 1);
+    next_idx = SHFL_DOWN_SYNC(FULL_MASK, idx, 1, item_ct1);
     if (lane_idx == 32 - 1 || row_idx / D != (row_idx + 1) / D ||
         idx != next_idx)
       Reducer<scalar_t, REDUCE>::atomic_write(out_data + out_idx, val);
@@ -110,7 +108,7 @@ void segment_coo_arg_kernel(
     int64_t idx = index_info.data[offset];
     int out_idx = (row_idx / D) * N + idx;
 
-    scalar_t val = __ldg(out_data + out_idx);
+    scalar_t val = *(out_data + out_idx);
     if (src_data[row_idx] == val)
       arg_out_data[out_idx] = row_idx % D;
   }
@@ -143,7 +141,7 @@ void segment_coo_broadcast_kernel(
 
     int offset = IndexToOffset<int64_t, int, -1>::get(
         dim_start * D + row_start, index_info);
-    int idx1 = __ldg(index_info.data + offset), idx2;
+    int idx1 = *(index_info.data + offset), idx2;
 
     scalar_t val = src_data[K * (dim_start * D + row_start) + col_idx];
 
@@ -152,7 +150,7 @@ void segment_coo_broadcast_kernel(
       if (row_start + i >= D)
         break;
 
-      idx2 = __ldg(index_info.data + offset +
+      idx2 = *(index_info.data + offset +
                    i * index_info.strides[index_info.dims - 1]);
       assert(idx1 <= idx2);
       if (idx1 == idx2) {
@@ -188,10 +186,10 @@ void segment_coo_arg_broadcast_kernel(
   if (row_idx < E && col_idx < K) {
     int offset = IndexToOffset<int64_t, int, -1>::get(
         row_idx, index_info);
-    int idx = __ldg(index_info.data + offset);
+    int idx = *(index_info.data + offset);
     int out_idx = ((row_idx / D) * N + idx) * K + col_idx;
 
-    scalar_t val = __ldg(out_data + out_idx);
+    scalar_t val = *(out_data + out_idx);
     if (src_data[thread_idx] == val)
       arg_out_data[out_idx] = row_idx % D;
   }
@@ -241,10 +239,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
 
   torch::optional<torch::Tensor> arg_out = torch::nullopt;
   int64_t *arg_out_data = nullptr;
-  if (reduce2REDUCE.at(reduce) == MIN || reduce2REDUCE.at(reduce) == MAX) {
-    arg_out = torch::full_like(out, src.size(dim), index.options());
-    arg_out_data = arg_out.value().data_ptr<int64_t>();
-  } else if (reduce2REDUCE.at(reduce) == MEAN) {
+  if (reduce2REDUCE.at(reduce) == MEAN) {
     auto sizes = index.sizes().vec();
     sizes[dim] = out.size(dim);
     arg_out = torch::zeros(sizes, out.options());
@@ -263,8 +258,8 @@ segment_coo(torch::Tensor src, torch::Tensor index,
   auto index_info = getTensorInfo<int64_t, int>(index);
   // auto stream = at::cuda::getCurrentCUDAStream();
   dpct::device_ext &dev_ct1 = dpct::get_current_device();
-  sycl::queue stream = dev_ct1.get_queue();
-
+  sycl::queue &stream = dev_ct1.default_queue();
+  
   AT_DISPATCH_ALL_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, src.scalar_type(), "_", [&] {
     auto src_data = src.data_ptr<scalar_t>();
     auto out_data = out.data_ptr<scalar_t>();
@@ -273,50 +268,40 @@ segment_coo(torch::Tensor src, torch::Tensor index,
       if (!optional_out.has_value())
         out.fill_(Reducer<scalar_t, REDUCE>::init());
 
-      if (K == 1)
-        segment_coo_kernel<scalar_t, REDUCE, true>
-            <<<BLOCKS(1, E), THREADS, 0, stream>>>(src_data, index_info,
-                                                   out_data, E, N);
-      else if (avg_len <= 8)
-        segment_coo_broadcast_kernel<scalar_t, REDUCE, 4>
-            <<<dim3((E_1 * ((E_2 + 3) / 4) + 7) / 8, (K + 31) / 32),
-               dim3(32, 8), 0, stream>>>(src_data, index_info, out_data, E, K,
-                                         N);
-      else if (avg_len <= 16)
-        segment_coo_broadcast_kernel<scalar_t, REDUCE, 8>
-            <<<dim3((E_1 * ((E_2 + 7) / 8) + 7) / 8, (K + 31) / 32),
-               dim3(32, 8), 0, stream>>>(src_data, index_info, out_data, E, K,
-                                         N);
-      else if (avg_len <= 32)
-        segment_coo_broadcast_kernel<scalar_t, REDUCE, 16>
-            <<<dim3((E_1 * ((E_2 + 15) / 16) + 7) / 8, (K + 31) / 32),
-               dim3(32, 8), 0, stream>>>(src_data, index_info, out_data, E, K,
-                                         N);
-      else
-        segment_coo_broadcast_kernel<scalar_t, REDUCE, 32>
-            <<<dim3((E_1 * ((E_2 + 31) / 32) + 7) / 8, (K + 31) / 32),
-               dim3(32, 8), 0, stream>>>(src_data, index_info, out_data, E, K,
-                                         N);
-
-      if (!optional_out.has_value() && (REDUCE == MIN || REDUCE == MAX))
-        out.masked_fill_(out == Reducer<scalar_t, REDUCE>::init(), (scalar_t)0);
-
-      if (REDUCE == MIN || REDUCE == MAX) {
-        if (K == 1)
-          segment_coo_arg_kernel<scalar_t>
-              <<<BLOCKS(1, E), THREADS, 0, stream>>>(
-                  src_data, index_info, out_data, arg_out_data, E, N);
-        else
-          segment_coo_arg_broadcast_kernel<scalar_t>
-              <<<BLOCKS(1, E * K), THREADS, 0, stream>>>(
-                  src_data, index_info, out_data, arg_out_data, E, K, N);
+      if (K == 1){
+        stream.parallel_for(BLOCKS(1, E), THREADS, 0, [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+        {segment_coo_kernel<scalar_t, REDUCE, true>(src_data, index_info, out_data, E, N, item_ct1);});
       }
-
+      else if (avg_len <= 8){
+        stream.parallel_for(sycl::range<3>(1, (K + 31) / 32, (E_1 * ((E_2 + 3) / 4) + 7) / 8), 
+        sycl::range<3>(1, 8, 32), 0, 
+        [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+        {segment_coo_broadcast_kernel<scalar_t, REDUCE, 4>(src_data, index_info, out_data, E, K, N, item_ct1);});
+      }
+      else if (avg_len <= 16){
+        stream.parallel_for(sycl::range<3>(1, (K + 31) / 32, (E_1 * ((E_2 + 7) / 8) + 7) / 8),
+        sycl::range<3>(1, 8, 32), 0,
+        [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+        {segment_coo_broadcast_kernel<scalar_t, REDUCE, 8>(src_data, index_info, out_data, E, K, N, item_ct1);});
+       }
+      else if (avg_len <= 32){
+        stream.parallel_for(sycl::range<3>(1, (K + 31) / 32, (E_1 * ((E_2 + 15) / 16) + 7) / 8),
+        sycl::range<3>(1, 8, 32), 0,
+        [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+        {segment_coo_broadcast_kernel<scalar_t, REDUCE, 16>(src_data, index_info, out_data, E, K, N, item_ct1);});
+      }
+      else{
+        stream.parallel_for(sycl::range<3>(1, (K + 31) / 32, (E_1 * ((E_2 + 31) / 32) + 7) / 8),
+        sycl::range<3>(1, 8, 32), 0,
+        [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+        {segment_coo_broadcast_kernel<scalar_t, REDUCE, 32>(src_data, index_info, out_data, E, K, N, item_ct1);});
+      }
       if (REDUCE == MEAN) {
         auto count_data = arg_out.value().data_ptr<scalar_t>();
-        segment_coo_kernel<scalar_t, SUM, false>
-            <<<BLOCKS(1, E), THREADS, 0, stream>>>(nullptr, index_info,
-                                                   count_data, E, N);
+        stream.parallel_for(BLOCKS(1, E) * sycl::range<3>(1, 1, THREADS), sycl::range<3>(1, 1, THREADS), 0, 
+        [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+        {segment_coo_kernel<scalar_t, SUM, false>(nullptr, index_info, count_data, E, N, item_ct1);});
+
         arg_out.value().masked_fill_(arg_out.value() < (scalar_t)1,
                                      (scalar_t)1);
         auto count = arg_out.value();
@@ -326,10 +311,10 @@ segment_coo(torch::Tensor src, torch::Tensor index,
           out.true_divide_(count);
         else
           out.div_(count, "floor");
-      }
+      };
     });
   });
-
+  
   return std::make_tuple(out, arg_out);
 }
 
@@ -349,7 +334,7 @@ gather_coo_kernel(const scalar_t *src_data,
     int row = index_info.data[offset];
 
     offset = (row_idx / index_info.sizes[index_info.dims - 1]) * N;
-    scalar_t val = __ldg(src_data + offset + row);
+    scalar_t val = *(src_data + offset + row);
 
     out_data[row_idx] = val;
   }
@@ -373,7 +358,7 @@ void gather_coo_broadcast_kernel(
     int row = index_info.data[offset];
 
     offset = (row_idx / index_info.sizes[index_info.dims - 1]) * N * K;
-    scalar_t val = __ldg(src_data + offset + K * row + col_idx);
+    scalar_t val = *(src_data + offset + K * row + col_idx);
 
     out_data[thread_idx] = val;
   }
@@ -417,20 +402,20 @@ torch::Tensor gather_coo(torch::Tensor src, torch::Tensor index,
   //auto stream = at::cuda::getCurrentCUDAStream();
   //sycl::queue stream = get_queue()
   dpct::device_ext &dev_ct1 = dpct::get_current_device();
-  sycl::queue stream = dev_ct1.get_queue();
+  sycl::queue &stream = dev_ct1.default_queue();
 
+  
   AT_DISPATCH_ALL_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, src.scalar_type(), "_", [&] {
     auto src_data = src.data_ptr<scalar_t>();
     auto out_data = out.data_ptr<scalar_t>();
 
     if (K == 1)
-      gather_coo_kernel<scalar_t><<<BLOCKS(1, E), THREADS, 0, stream>>>(
-          src_data, index_info, out_data, E, N);
+      stream.parallel_for(BLOCKS(1, E) * THREADS, THREADS, 0, [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+        {gather_coo_kernel<scalar_t>(src_data, index_info, out_data, E, N, item_ct1);});
     else
-      gather_coo_broadcast_kernel<scalar_t>
-          <<<BLOCKS(1, E * K), THREADS, 0, stream>>>(src_data, index_info,
-                                                     out_data, E, K, N);
+      stream.parallel_for(BLOCKS(1, E * K) * THREADS, THREADS, 0, [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+        {gather_coo_broadcast_kernel<scalar_t>(src_data, index_info, out_data, E, K, N, item_ct1);});
   });
-
+  
   return out;
 }

@@ -6,35 +6,27 @@
 
 #define CHECK_INPUT(x) AT_ASSERTM(x, "Input mismatch")
 
-__inline__ at::Half __shfl_up_sync(const unsigned mask,
-                                              const at::Half var,
-                                              const unsigned int delta) {
-  return __shfl_up_sync(mask, var.operator sycl::half(), delta);
+inline at::Half shfl_up_sync(const unsigned mask, const at::Half var, const unsigned int delta,
+sycl::nd_item<3> item_ct1, unsigned w = 0) {
+  if (!w) w = item_ct1.get_sub_group().get_local_range().get(0);
+    // This call will wait for all work-items to arrive which will never happen since only work-items with tid < 8 will encounter this call.
+    return sycl::shift_group_right(item_ct1.get_sub_group(), var, delta);
 }
 
-__inline__ at::Half __shfl_down_sync(const unsigned mask,
-                                                const at::Half var,
-                                                const unsigned int delta) {
-  return __shfl_down_sync(mask, var.operator sycl::half(), delta);
+inline at::Half shfl_down_sync(const unsigned mask, const at::Half var, const unsigned int delta,
+sycl::nd_item<3> item_ct1, unsigned w = 0) {
+  if (!w) w = item_ct1.get_sub_group().get_local_range().get(0);
+    // This call will wait for all work-items to arrive which will never happen since only work-items with tid < 8 will encounter this call.
+    return sycl::shift_group_left(item_ct1.get_sub_group(), var, delta);
 }
 
 #ifdef USE_ROCM
-__device__ __inline__ at::Half __ldg(const at::Half* ptr) {
-  return __ldg(reinterpret_cast<const sycl::half*>(ptr));
+inline at::Half *(const at::Half* ptr) {
+  return *(reinterpret_cast<const sycl::half*>(ptr));
 }
-#define SHFL_UP_SYNC(mask, var, delta) __shfl_up(var, delta)
-#define SHFL_DOWN_SYNC(mask, var, delta) __shfl_down(var, delta)
+#define SHFL_UP_SYNC(mask, var, delta) sycl::shift_group_right(var, delta)
+#define SHFL_DOWN_SYNC(mask, var, delta) sycl::shift_group_left(var, delta)
 #else
-/*
-DPCT1108:0: '__shfl_up_sync' was migrated with the experimental feature masked
-sub_group function which may not be supported by all compilers or runtimes. You
-may need to adjust the code.
-*/
-#define SHFL_UP_SYNC __shfl_up_sync
-/*
-DPCT1108:1: '__shfl_down_sync' was migrated with the experimental feature masked
-sub_group function which may not be supported by all compilers or runtimes. You
-may need to adjust the code.
-*/
-#define SHFL_DOWN_SYNC __shfl_down_sync
+#define SHFL_UP_SYNC shfl_up_sync
+#define SHFL_DOWN_SYNC shfl_down_sync
 #endif
