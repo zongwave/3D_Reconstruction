@@ -53,7 +53,5 @@ template <typename scalar_t, ReductionType REDUCE> struct Reducer {
   static inline void atomic_write(scalar_t *address, scalar_t val) {
     if (REDUCE == SUM || REDUCE == MEAN)
       dpct::atomic_fetch_add(address, val);
-    else 
-      printf("Not ported ...");
   }
 };
