@@ -16,6 +16,7 @@ from torch.utils._pytree import tree_map
 from tqdm import tqdm
 from gridencoder import GridEncoder
 from torch_scatter import segment_coo
+from segment_coo import Segment
 
 gin.config.external_configurable(math.safe_exp, module='math')
 
@@ -302,6 +303,13 @@ class Model(nn.Module):
                     means = torch.mean(torch.stack(lst))
                     ray_results['loss_hash_decay'] = means
 
+                    loss_hash_decay_new = segment_coo.segment_coo_dpcpp(param ** 2,
+                                                  idx,
+                                                  torch.zeros(idx.max() + 1, param.shape[-1], device=param.device),
+                                                  reduce='mean'
+                                                  ).mean()
+                    ray_results['loss_hash_decay_new'] = loss_hash_decay_new
+
 
             renderings.append(rendering)
             ray_results['sdist'] = sdist.clone()
@@ -394,6 +402,7 @@ class MLP(nn.Module):
                                    gridtype='hash',
                                    dpcpp_backend = self.dpcpp_backend,
                                    align_corners=False)
+        self.segment_coo = Segment(dpcpp_backend = self.dpcpp_backend)
         last_dim = self.encoder.output_dim
         if self.scale_featurization:
             last_dim += self.encoder.num_levels

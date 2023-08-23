@@ -30,15 +30,15 @@ elif os.name == "nt":
             raise RuntimeError("Could not locate a supported Microsoft Visual C++ installation")
         os.environ["PATH"] += ";" + cl_path
 
-print("backend.py setting up cuda module segment_coo ......")
-_cuda_backend = load(name='_segment_coo',
-                extra_cflags=c_flags,
-                extra_cuda_cflags=nvcc_flags,
-                sources=[os.path.join(_src_path, 'src', f) for f in [
-                    'segment_coo.cu',
-                    'bindings.cpp',
-                ]],
-                )
+# print("backend.py setting up cuda module segment_coo ......")
+# _cuda_backend = load(name='_segment_coo',
+#                 extra_cflags=c_flags,
+#                 extra_cuda_cflags=nvcc_flags,
+#                 sources=[os.path.join(_src_path, 'src', f) for f in [
+#                     'segment_coo.cu',
+#                     'bindings.cpp',
+#                 ]],
+#                 )
 
 
 print("backend.py setting up dpcpp module segment_coo ......")
