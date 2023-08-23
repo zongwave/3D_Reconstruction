@@ -78,7 +78,7 @@ segment_coo_kernel(const scalar_t *src_data,
 #pragma unroll
     for (int i = 1; i < SUB_GRP_SIZE; i *= 2) {
       // Parallel reduction inside a single warp.
-      tmp = SHFL_UP_SYNC(val, i, item_ct1);
+      tmp = __devicelib_ConvertFToBF16INTEL(SHFL_UP_SYNC(__devicelib_ConvertBF16ToFINTEL(val), i, item_ct1));
       next_idx = SHFL_UP_SYNC(idx, i, item_ct1);
       if (lane_idx >= i && row_idx / D == (row_idx - i) / D) {
         assert(idx >= next_idx);
@@ -276,6 +276,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
           cgh.parallel_for(sycl::nd_range<3>(BLOCKS(1, E) * nthreads, nthreads), [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(SUB_GRP_SIZE)]] 
           {segment_coo_kernel<scalar_t, REDUCE, true>(src_data, index_info, out_data, E, N, item_ct1);});
         });
+        stream.wait();
       }
       else if (avg_len <= 8){
         stream.submit([&](sycl::handler &cgh) {
@@ -284,6 +285,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
           [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(SUB_GRP_SIZE)]] 
           {segment_coo_broadcast_kernel<scalar_t, REDUCE, 4>(src_data, index_info, out_data, E, K, N, item_ct1);});
            });
+        stream.wait();
       }
       else if (avg_len <= 16){
         stream.submit([&](sycl::handler &cgh) {
@@ -292,6 +294,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
           [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(SUB_GRP_SIZE)]] 
           {segment_coo_broadcast_kernel<scalar_t, REDUCE, 8>(src_data, index_info, out_data, E, K, N, item_ct1);});
           });
+        stream.wait();
        }
       else if (avg_len <= 32){
         stream.submit([&](sycl::handler &cgh) {
@@ -300,6 +303,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
           [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(SUB_GRP_SIZE)]] 
           {segment_coo_broadcast_kernel<scalar_t, REDUCE, 16>(src_data, index_info, out_data, E, K, N, item_ct1);});
           });
+        stream.wait();
       }
       else{
         stream.submit([&](sycl::handler &cgh) {
@@ -308,6 +312,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
           [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(SUB_GRP_SIZE)]] 
           {segment_coo_broadcast_kernel<scalar_t, REDUCE, 32>(src_data, index_info, out_data, E, K, N, item_ct1);});
           });
+        stream.wait();
       }
       if (REDUCE == MEAN) {
         stream.submit([&](sycl::handler &cgh) {
@@ -326,6 +331,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
           else
             out.div_(count, "floor");
         });
+        stream.wait();
       }
     });
   });
@@ -429,12 +435,14 @@ torch::Tensor gather_coo(torch::Tensor src, torch::Tensor index,
         cgh.parallel_for(sycl::nd_range<3>(BLOCKS(1, E) * nthreads, nthreads), [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(SUB_GRP_SIZE)]] 
           {gather_coo_kernel<scalar_t>(src_data, index_info, out_data, E, N, item_ct1);});
         });
+      stream.wait();
       }
     else{
       stream.submit([&](sycl::handler &cgh) {
         cgh.parallel_for(sycl::nd_range<3>(BLOCKS(1, E * K) * nthreads, nthreads), [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(SUB_GRP_SIZE)]] 
           {gather_coo_broadcast_kernel<scalar_t>(src_data, index_info, out_data, E, K, N, item_ct1);});
           });
+      stream.wait();
       }
   });
   
