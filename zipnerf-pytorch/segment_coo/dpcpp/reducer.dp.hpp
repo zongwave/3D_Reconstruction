@@ -1,9 +1,10 @@
 #pragma once
 
 #include <sycl/sycl.hpp>
-#include <dpct/dpct.hpp>
+//#include <dpct/dpct.hpp>
 #include <limits>
 #include <map>
+#include "atomic_opt.hpp"
 
 enum ReductionType {SUM, MEAN};
 
@@ -52,7 +53,7 @@ template <typename scalar_t, ReductionType REDUCE> struct Reducer {
 
   static inline void atomic_write(scalar_t *address, scalar_t val) {
     if (REDUCE == SUM || REDUCE == MEAN){
-      dpct::atomic_fetch_add(address, val);
+      atomic_add_float(address, val);
     }
   }
 };
