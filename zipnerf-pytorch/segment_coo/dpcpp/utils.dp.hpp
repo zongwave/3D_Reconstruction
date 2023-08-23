@@ -2,7 +2,7 @@
 
 #include <sycl/sycl.hpp>
 #include <dpct/dpct.hpp>
-#include "../extensions.h"
+#include <torch/torch.h>
 
 #define CHECK_INPUT(x) AT_ASSERTM(x, "Input mismatch")
 

@@ -1,6 +1,5 @@
 #include <sycl/sycl.hpp>
 #include <dpct/dpct.hpp>
-#include "segment_coo.h"
 #include "TensorInfo.h"
 
 #include <ATen/ATen.h>

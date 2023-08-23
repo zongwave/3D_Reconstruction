@@ -1,7 +1,6 @@
 #include <torch/extension.h>
 
 #include "segment_coo.h"
-#include "utils.dp.hpp"
 
 const char* module_name = "_segment_coo_dpcpp";
 

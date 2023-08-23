@@ -1,6 +1,4 @@
-#pragma once
-
-#include "../extensions.h"
+#include <torch/torch.h>
 
 std::tuple<torch::Tensor, torch::optional<torch::Tensor>>
 segment_coo(torch::Tensor src, torch::Tensor index,
