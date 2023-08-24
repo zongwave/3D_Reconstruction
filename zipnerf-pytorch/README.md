@@ -62,6 +62,7 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   #### Training & Rendering with DPCPP & CUDA backend
   ```
     cd gridencoder/dpcpp && make
+    cd segment_coo/dpcpp && make
     bash ./run_train.sh dpcpp
     bash ./run_render.sh dpcpp
   ```
@@ -74,8 +75,17 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   #### Training & Rendering with DPCPP on Intel GPUs 
   ```
     cd gridencoder/dpcpp && make DEVICE=INTEL_GPU
+    cd segment_coo/dpcpp && make DEVICE=INTEL_GPU
     bash ./run_train.sh dpcpp
     bash ./run_render.sh dpcpp
+  ```
+
+#### Fix for 'Double type is not supported on this platform' on Intel DG2 
+  
+  In case 'cd segment_coo/dpcpp && make DEVICE=INTEL_GPU' is not compiling. Add:
+  ```
+    export OverrideDefaultFP64Settings=1 
+    export IGC_EnableDPEmulation=1 
   ```
 
 ## News
