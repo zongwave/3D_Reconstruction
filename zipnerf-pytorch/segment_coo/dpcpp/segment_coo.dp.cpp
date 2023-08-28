@@ -77,7 +77,8 @@ segment_coo_kernel(const scalar_t *src_data,
 #pragma unroll
     for (int i = 1; i < SUB_GRP_SIZE; i *= 2) {
       // Parallel reduction inside a single warp.
-      tmp = __devicelib_ConvertFToBF16INTEL(SHFL_UP_SYNC(__devicelib_ConvertBF16ToFINTEL(val), i, item_ct1));
+      //tmp = __devicelib_ConvertFToBF16INTEL(SHFL_UP_SYNC(__devicelib_ConvertBF16ToFINTEL(val), i, item_ct1));
+      tmp = SHFL_UP_SYNC(val, i, item_ct1);
       next_idx = SHFL_UP_SYNC(idx, i, item_ct1);
       if (lane_idx >= i && row_idx / D == (row_idx - i) / D) {
         assert(idx >= next_idx);
