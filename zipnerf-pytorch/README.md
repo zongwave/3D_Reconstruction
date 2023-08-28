@@ -87,7 +87,11 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
     export OverrideDefaultFP64Settings=1 
     export IGC_EnableDPEmulation=1 
   ```
-
+  After the build, put back the flags to 0 in order to succesfully run the code. 
+   ```
+    export OverrideDefaultFP64Settings=0 
+    export IGC_EnableDPEmulation=0 
+  ```
 ## News
 - (5.26) Implement the latest version of ZipNeRF [https://arxiv.org/abs/2304.06706](https://arxiv.org/abs/2304.06706).
 - (5.22) Add extracting mesh; add logging,checkpointing system
