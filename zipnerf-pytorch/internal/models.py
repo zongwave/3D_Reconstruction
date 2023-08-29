@@ -302,7 +302,6 @@ class Model(nn.Module):
                         lst.append(torch.mean(param_square[offsets[i] : offsets[i+1]]))
                     means = torch.mean(torch.stack(lst))
                     ray_results['loss_hash_decay'] = means
-                    print(mlp.segment_coo)
                     loss_hash_decay_new = mlp.segment_coo.segment_coo_dpcpp(param ** 2,
                                                   idx,
                                                   torch.zeros(idx.max() + 1, param.shape[-1], device=param.device),
