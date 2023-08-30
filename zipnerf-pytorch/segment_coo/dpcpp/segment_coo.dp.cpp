@@ -60,24 +60,24 @@ bool select_custom_device() {
 template <typename scalar_t, ReductionType REDUCE, bool HAS_VAL>
 void
 segment_coo_kernel(const scalar_t *src_data,
-                   const TensorInfo<int64_t, uint32_t> index_info,
-                   scalar_t *out_data, size_t E, size_t N,
+                   const TensorInfo<int64_t, uint64_t> index_info,
+                   scalar_t *out_data,uint64_t E,uint64_t N,
                    const sycl::nd_item<3> &item_ct1) {
 
   // Each thread processes exactly one entry. Within a warp, we perform a
   // parallel reduction across equal indices, and write the intermediate
   // result via atomics.
 
-  uint32_t row_idx = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
+  uint64_t row_idx = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
                 item_ct1.get_local_id(2);
-  uint32_t lane_idx = row_idx & (SUB_GRP_SIZE - 1);
-  uint32_t D = index_info.sizes[index_info.dims - 1];
+  uint64_t lane_idx = row_idx & (SUB_GRP_SIZE - 1);
+  uint64_t D = index_info.sizes[index_info.dims - 1];
 
   if (row_idx < E) {
-    uint32_t offset = IndexToOffset<int64_t, uint32_t, -1>::get(
+    uint64_t offset = IndexToOffset<int64_t, uint64_t, -1>::get(
         row_idx, index_info);
-    int64_t idx = index_info.data[offset], next_idx;
-    uint32_t out_idx = (row_idx / D) * N + idx;
+   uint64_t idx = index_info.data[offset], next_idx;
+    uint64_t out_idx = (row_idx / D) * N + idx;
 
     scalar_t val = HAS_VAL ? src_data[row_idx] : (scalar_t)1, tmp;
 
@@ -104,19 +104,19 @@ segment_coo_kernel(const scalar_t *src_data,
 template <typename scalar_t>
 void segment_coo_arg_kernel(
     const scalar_t *src_data,
-    const TensorInfo<int64_t, uint32_t> index_info,
-    scalar_t *out_data, int64_t *arg_out_data, size_t E, size_t N,
+    const TensorInfo<int64_t, uint64_t> index_info,
+    scalar_t *out_data,uint64_t *arg_out_data,uint64_t E,uint64_t N,
     const sycl::nd_item<3> &item_ct1) {
 
-  uint32_t row_idx = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
+  uint64_t row_idx = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
                 item_ct1.get_local_id(2);
-  uint32_t D = index_info.sizes[index_info.dims - 1];
+  uint64_t D = index_info.sizes[index_info.dims - 1];
 
   if (row_idx < E) {
-    uint32_t offset = IndexToOffset<int64_t, uint32_t, -1>::get(
+    uint64_t offset = IndexToOffset<int64_t, uint64_t, -1>::get(
         row_idx, index_info);
-    int64_t idx = index_info.data[offset];
-    uint32_t out_idx = (row_idx / D) * N + idx;
+   uint64_t idx = index_info.data[offset];
+    uint64_t out_idx = (row_idx / D) * N + idx;
 
     scalar_t val = *(out_data + out_idx);
     if (src_data[row_idx] == val)
@@ -124,39 +124,39 @@ void segment_coo_arg_kernel(
   }
 }
 
-template <typename scalar_t, ReductionType REDUCE, uint32_t TB>
+template <typename scalar_t, ReductionType REDUCE, uint64_t TB>
 void segment_coo_broadcast_kernel(
     const scalar_t *src_data,
-    const TensorInfo<int64_t, uint32_t> index_info,
-    scalar_t *out_data, size_t E, size_t K, size_t N,
+    const TensorInfo<int64_t, uint64_t> index_info,
+    scalar_t *out_data,uint64_t E,uint64_t K,uint64_t N,
     const sycl::nd_item<3> &item_ct1) {
 
   // Each thread processes a single column and `TB` index entries. Coalesced
   // read and write is performed in column-major order. The intermediate
   // results are written via atomics.
 
-  uint32_t D = index_info.sizes[index_info.dims - 1];
-  uint32_t E_1 = E / D;
-  uint32_t E_2 = (D - 1) + TB - ((D - 1) % TB);
+  uint64_t D = index_info.sizes[index_info.dims - 1];
+  uint64_t E_1 = E / D;
+  uint64_t E_2 = (D - 1) + TB - ((D - 1) % TB);
 
-  uint32_t row_idx = item_ct1.get_group(2) * item_ct1.get_local_range(1) +
+  uint64_t row_idx = item_ct1.get_group(2) * item_ct1.get_local_range(1) +
                 item_ct1.get_local_id(1);
-  uint32_t col_idx = item_ct1.get_group(1) * item_ct1.get_local_range(2) +
+  uint64_t col_idx = item_ct1.get_group(1) * item_ct1.get_local_range(2) +
                 item_ct1.get_local_id(2);
 
-  uint32_t dim_start = (row_idx * TB) / E_2;
-  uint32_t row_start = (row_idx * TB) % E_2;
+  uint64_t dim_start = (row_idx * TB) / E_2;
+  uint64_t row_start = (row_idx * TB) % E_2;
 
   if (dim_start < E_1 && col_idx < K) {
 
-    uint32_t offset = IndexToOffset<int64_t, uint32_t, -1>::get(
+    uint64_t offset = IndexToOffset<int64_t, uint64_t, -1>::get(
         dim_start * D + row_start, index_info);
-    uint32_t idx1 = *(index_info.data + offset), idx2;
+    uint64_t idx1 = *(index_info.data + offset), idx2;
 
     scalar_t val = src_data[K * (dim_start * D + row_start) + col_idx];
 
 #pragma unroll
-    for (uint32_t i = 1; i < TB; i++) {
+    for (uint64_t i = 1; i < TB; i++) {
       if (row_start + i >= D)
         break;
 
@@ -183,21 +183,21 @@ void segment_coo_broadcast_kernel(
 template <typename scalar_t>
 void segment_coo_arg_broadcast_kernel(
     const scalar_t *src_data,
-    const TensorInfo<int64_t, uint32_t> index_info,
-    scalar_t *out_data, int64_t *arg_out_data, size_t E, size_t K, size_t N,
+    const TensorInfo<int64_t, uint64_t> index_info,
+    scalar_t *out_data,uint64_t *arg_out_data,uint64_t E,uint64_t K,uint64_t N,
     const sycl::nd_item<3> &item_ct1) {
 
-  uint32_t thread_idx = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
+  uint64_t thread_idx = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
                    item_ct1.get_local_id(2);
-  uint32_t row_idx = thread_idx / K;
-  uint32_t col_idx = thread_idx % K;
-  uint32_t D = index_info.sizes[index_info.dims - 1];
+  uint64_t row_idx = thread_idx / K;
+  uint64_t col_idx = thread_idx % K;
+  uint64_t D = index_info.sizes[index_info.dims - 1];
 
   if (row_idx < E && col_idx < K) {
-    uint32_t offset = IndexToOffset<int64_t, uint32_t, -1>::get(
+    uint64_t offset = IndexToOffset<int64_t, uint64_t, -1>::get(
         row_idx, index_info);
-    uint32_t idx = *(index_info.data + offset);
-    uint32_t out_idx = ((row_idx / D) * N + idx) * K + col_idx;
+    uint64_t idx = *(index_info.data + offset);
+    uint64_t out_idx = ((row_idx / D) * N + idx) * K + col_idx;
 
     scalar_t val = *(out_data + out_idx);
     if (src_data[thread_idx] == val)
@@ -218,7 +218,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
   CHECK_INPUT(src.dim() >= index.dim());
 
   auto sizes = index.sizes().vec();
-  for (uint32_t i = 0; i < index.dim(); i++) {
+  for (uint64_t i = 0; i < index.dim(); i++) {
     sizes[i] = src.size(i);
   }
   index = index.expand(sizes);
@@ -230,7 +230,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
   torch::Tensor out;
   if (optional_out.has_value()) {
     out = optional_out.value().contiguous();
-    for (uint32_t i = 0; i < out.dim(); i++)
+    for (uint64_t i = 0; i < out.dim(); i++)
       if (i != dim)
         CHECK_INPUT(src.size(i) == out.size(i));
   } else {
@@ -248,7 +248,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
   }
 
   torch::optional<torch::Tensor> arg_out = torch::nullopt;
-  int64_t *arg_out_data = nullptr;
+ uint64_t *arg_out_data = nullptr;
   if (reduce2REDUCE.at(reduce) == MEAN) {
     auto sizes = index.sizes().vec();
     sizes[dim] = out.size(dim);
@@ -265,7 +265,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
   auto N = out.size(dim);
   auto avg_len = (float)E_2 / (float)N;
 
-  auto index_info = getTensorInfo<int64_t, uint32_t>(index);
+  auto index_info = getTensorInfo<int64_t, uint64_t>(index);
 
   dpct::device_ext &dev_ct1 = dpct::get_current_device();
   sycl::queue &stream = dev_ct1.default_queue();
@@ -333,7 +333,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
           arg_out.value().masked_fill_(arg_out.value() < (scalar_t)1,
                                      (scalar_t)1);
           auto count = arg_out.value();
-          for (uint32_t i = dim + 1; i < out.dim(); i++)
+          for (uint64_t i = dim + 1; i < out.dim(); i++)
             count = count.unsqueeze(-1);
           if (out.is_floating_point())
             out.true_divide_(count);
@@ -351,17 +351,17 @@ segment_coo(torch::Tensor src, torch::Tensor index,
 template <typename scalar_t>
 void
 gather_coo_kernel(const scalar_t *src_data,
-                  const TensorInfo<int64_t, uint32_t> index_info,
+                  const TensorInfo<int64_t, uint64_t> index_info,
                   scalar_t *out_data, size_t E, size_t N,
                   const sycl::nd_item<3> &item_ct1) {
 
-  uint32_t row_idx = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
+  uint64_t row_idx = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
                 item_ct1.get_local_id(2);
 
   if (row_idx < E) {
-    uint32_t offset = IndexToOffset<int64_t, uint32_t, -1>::get(
+    uint64_t offset = IndexToOffset<int64_t, uint64_t, -1>::get(
         row_idx, index_info);
-    uint32_t row = index_info.data[offset];
+    uint64_t row = index_info.data[offset];
 
     offset = (row_idx / index_info.sizes[index_info.dims - 1]) * N;
     scalar_t val = *(src_data + offset + row);
@@ -373,19 +373,19 @@ gather_coo_kernel(const scalar_t *src_data,
 template <typename scalar_t>
 void gather_coo_broadcast_kernel(
     const scalar_t *src_data,
-    const TensorInfo<int64_t, uint32_t> index_info,
+    const TensorInfo<int64_t, uint64_t> index_info,
     scalar_t *out_data, size_t E, size_t K, size_t N,
     const sycl::nd_item<3> &item_ct1) {
 
-  uint32_t thread_idx = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
+  uint64_t thread_idx = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
                    item_ct1.get_local_id(2);
-  uint32_t row_idx = thread_idx / K;
-  uint32_t col_idx = thread_idx % K;
+  uint64_t row_idx = thread_idx / K;
+  uint64_t col_idx = thread_idx % K;
 
   if (thread_idx < E * K) {
-    uint32_t offset = IndexToOffset<int64_t, uint32_t, -1>::get(
+    uint64_t offset = IndexToOffset<int64_t, uint64_t, -1>::get(
         row_idx, index_info);
-    uint32_t row = index_info.data[offset];
+    uint64_t row = index_info.data[offset];
 
     offset = (row_idx / index_info.sizes[index_info.dims - 1]) * N * K;
     scalar_t val = *(src_data + offset + K * row + col_idx);
@@ -428,7 +428,7 @@ torch::Tensor gather_coo(torch::Tensor src, torch::Tensor index,
   auto K = out.numel() / E;
   auto N = src.size(dim);
 
-  auto index_info = getTensorInfo<int64_t, uint32_t>(index);
+  auto index_info = getTensorInfo<int64_t, uint64_t>(index);
   //auto stream = at::cuda::getCurrentCUDAStream();
   //sycl::queue stream = get_queue()
   dpct::device_ext &dev_ct1 = dpct::get_current_device();
