@@ -49,11 +49,11 @@ bool select_custom_device() {
     dpct::dev_mgr::instance().get_device(dev).get_device_info(prop);
     std::cout << "Running on " << prop.get_name() << std::endl;
 
-    std::vector<size_t> sg_sizes = dpct::dev_mgr::instance().get_device(dev).get_info<sycl::info::device::sub_group_sizes>();
-    std::cout << "Supported sub-group sizes: ";
-    for (int i=0; i<sg_sizes.size(); i++) {
-      std::cout << sg_sizes[i] << " ";
-    }
+    // std::vector<size_t> sg_sizes = dpct::dev_mgr::instance().get_device(dev).get_info<sycl::info::device::sub_group_sizes>();
+    // std::cout << "Supported sub-group sizes: ";
+    // for (int i=0; i<sg_sizes.size(); i++) {
+    //   std::cout << sg_sizes[i] << " ";
+    // }
     std::cout << std::endl;
     return true;
 }
@@ -272,15 +272,15 @@ segment_coo(torch::Tensor src, torch::Tensor index,
   sycl::queue &stream = dev_ct1.default_queue();
 
   // Make sure the size is not too large
-  int64_t wgroup_size = fmin(dev_ct1.get_info<sycl::info::device::max_work_group_size>(), E + (E % 2)); 
-  std::cout << "wgroup_size: " << wgroup_size << " ";
+  // int64_t wgroup_size = fmin(dev_ct1.get_info<sycl::info::device::max_work_group_size>(), E + (E % 2)); 
+  // std::cout << "wgroup_size: " << wgroup_size << " ";
 
-  auto part_size = wgroup_size * 2;
+  // auto part_size = wgroup_size * 2;
 
-  auto local_mem_size = dev_ct1.get_info<sycl::info::device::local_mem_size>();
-  if (local_mem_size < (wgroup_size * sizeof(int64_t))) {
-    throw "Device doesn't have enough local memory!";
-  }
+  // auto local_mem_size = dev_ct1.get_info<sycl::info::device::local_mem_size>();
+  // if (local_mem_size < (wgroup_size * sizeof(int64_t))) {
+  //   throw "Device doesn't have enough local memory!";
+  // }
 
   AT_DISPATCH_ALL_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, src.scalar_type(), "_", [&] {
     auto src_data = src.data_ptr<scalar_t>();
@@ -293,7 +293,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
       if (K == 1){
         stream.submit([&](sycl::handler &cgh) {
           sycl::range<3> global_range(1, 1, BLOCKS(1, E) * THREADS);
-          cgh.parallel_for(sycl::nd_range<3>(global_range, nthreads), [=](sycl::nd_item<3> item_ct1) 
+          cgh.parallel_for(sycl::nd_range<3>(global_range, nthreads), [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(SUB_GRP_SIZE)]] 
           {segment_coo_kernel<scalar_t, REDUCE, true>(src_data, index_info, out_data, E, N, item_ct1);});
         });
         stream.wait();
@@ -302,7 +302,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
         stream.submit([&](sycl::handler &cgh) {
           cgh.parallel_for(sycl::nd_range<3>(sycl::range<3>(1, (K + 31) / 32, (E_1 * ((E_2 + 3) / 4) + 7) / 8) * sycl::range<3>(1, 8, 32), 
           sycl::range<3>(1, 8, 32)),
-          [=](sycl::nd_item<3> item_ct1) 
+          [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(SUB_GRP_SIZE)]] 
           {segment_coo_broadcast_kernel<scalar_t, REDUCE, 4>(src_data, index_info, out_data, E, K, N, item_ct1);});
            });
         stream.wait();
@@ -311,7 +311,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
         stream.submit([&](sycl::handler &cgh) {
           cgh.parallel_for(sycl::nd_range<3>(sycl::range<3>(1, (K + 31) / 32, (E_1 * ((E_2 + 7) / 8) + 7) / 8) * sycl::range<3>(1, 8, 32),
           sycl::range<3>(1, 8, 32)),
-          [=](sycl::nd_item<3> item_ct1) 
+          [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(SUB_GRP_SIZE)]] 
           {segment_coo_broadcast_kernel<scalar_t, REDUCE, 8>(src_data, index_info, out_data, E, K, N, item_ct1);});
           });
         stream.wait();
@@ -320,7 +320,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
         stream.submit([&](sycl::handler &cgh) {
           cgh.parallel_for(sycl::nd_range<3>(sycl::range<3>(1, (K + 31) / 32, (E_1 * ((E_2 + 15) / 16) + 7) / 8) * sycl::range<3>(1, 8, 32),
           sycl::range<3>(1, 8, 32)), 
-          [=](sycl::nd_item<3> item_ct1) 
+          [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(SUB_GRP_SIZE)]]  
           {segment_coo_broadcast_kernel<scalar_t, REDUCE, 16>(src_data, index_info, out_data, E, K, N, item_ct1);});
           });
         stream.wait();
@@ -329,7 +329,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
         stream.submit([&](sycl::handler &cgh) {
           cgh.parallel_for(sycl::nd_range<3>(sycl::range<3>(1, (K + 31) / 32, (E_1 * ((E_2 + 31) / 32) + 7) / 8) * sycl::range<3>(1, 8, 32),
           sycl::range<3>(1, 8, 32)),
-          [=](sycl::nd_item<3> item_ct1) 
+          [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(SUB_GRP_SIZE)]] 
           {segment_coo_broadcast_kernel<scalar_t, REDUCE, 32>(src_data, index_info, out_data, E, K, N, item_ct1);});
           });
         stream.wait();
@@ -340,7 +340,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
           // auto global_range = BLOCKS(1, E) * nthreads;
           sycl::range<3> global_range(1, 1, BLOCKS(1, E) * THREADS);
           cgh.parallel_for(sycl::nd_range<3>(global_range, nthreads), 
-          [=](sycl::nd_item<3> item_ct1) 
+          [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(SUB_GRP_SIZE)]]  
           {segment_coo_kernel<scalar_t, SUM, false>(nullptr, index_info, count_data, E, N, item_ct1);});
 
           arg_out.value().masked_fill_(arg_out.value() < (scalar_t)1,
@@ -455,7 +455,7 @@ torch::Tensor gather_coo(torch::Tensor src, torch::Tensor index,
       stream.submit([&](sycl::handler &cgh) {
         //auto global_range = BLOCKS(1, E) * nthreads;
         sycl::range<3> global_range(1, 1, BLOCKS(1, E) * THREADS);
-        cgh.parallel_for(sycl::nd_range<3>(global_range, nthreads), [=](sycl::nd_item<3> item_ct1) 
+        cgh.parallel_for(sycl::nd_range<3>(global_range, nthreads), [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(SUB_GRP_SIZE)]]  
           {gather_coo_kernel<scalar_t>(src_data, index_info, out_data, E, N, item_ct1);});
         });
       stream.wait();
@@ -464,7 +464,7 @@ torch::Tensor gather_coo(torch::Tensor src, torch::Tensor index,
       stream.submit([&](sycl::handler &cgh) {
         //auto global_range = BLOCKS(1, E * K) * nthreads;
         sycl::range<3> global_range(1, 1, BLOCKS(1, E * K) * THREADS);
-        cgh.parallel_for(sycl::nd_range<3>(global_range, nthreads), [=](sycl::nd_item<3> item_ct1) 
+        cgh.parallel_for(sycl::nd_range<3>(global_range, nthreads), [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(SUB_GRP_SIZE)]] 
           {gather_coo_broadcast_kernel<scalar_t>(src_data, index_info, out_data, E, K, N, item_ct1);});
           });
       stream.wait();

@@ -17,7 +17,7 @@ from tqdm import tqdm
 from gridencoder import GridEncoder
 from torch_scatter import segment_coo
 from segment_coo import Segment
-
+from timeit import default_timer as timer
 gin.config.external_configurable(math.safe_exp, module='math')
 
 
@@ -294,6 +294,7 @@ class Model(nn.Module):
                                                   ).mean()
                     ray_results['loss_hash_decay'] = loss_hash_decay
                 else:
+                    start = timer()
                     offsets = mlp.encoder.offsets
                     lst = []
                     param_square = param ** 2
@@ -301,14 +302,20 @@ class Model(nn.Module):
                     for i in range(offsets.shape[0] - 1):
                         lst.append(torch.mean(param_square[offsets[i] : offsets[i+1]]))
                     means = torch.mean(torch.stack(lst))
+                    stop = timer()
+                    print("Not optimized time: " + str(stop - start))
+                    print("Means: " + str(means))
                     ray_results['loss_hash_decay'] = means
-                    loss_hash_decay_new = mlp.segment_coo.segment_coo_dpcpp(param ** 2,
+                    start = timer()
+                    loss_hash_decay = mlp.segment_coo.segment_coo_dpcpp(param ** 2,
                                                   idx,
                                                   torch.zeros(idx.max() + 1, param.shape[-1], device=param.device),
-                                                  reduce='mean'
-                                                  ).mean()
-                    ray_results['loss_hash_decay_new'] = loss_hash_decay_new
-
+                                                  reduce='mean')[0].mean()
+                    stop = timer()
+                    print("Dpcpp time: " + str(stop - start))
+                    print("Dpcpp mean: " + str(loss_hash_decay))
+                   
+                    ray_results['loss_hash_decay'] = loss_hash_decay
 
             renderings.append(rendering)
             ray_results['sdist'] = sdist.clone()
