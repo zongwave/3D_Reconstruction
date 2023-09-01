@@ -1,3 +1,4 @@
+#pragma once
 #include <torch/torch.h>
 
 std::tuple<torch::Tensor, torch::optional<torch::Tensor>>

@@ -1,17 +1,17 @@
 #include <sycl/sycl.hpp>
 #include <dpct/dpct.hpp>
 #include "TensorInfo.h"
+#include <torch/torch.h>
 
 #include <ATen/ATen.h>
 #include "reducer.dp.hpp"
-#include "utils.dp.hpp"
 #include <cmath>
 
-// #define THREADS 256
-// #define THREADS 512
-#define THREADS 512
+#define THREADS 1024
 #define BLOCKS(TB, N) (TB * N + THREADS - 1) / THREADS
 #define SUB_GRP_SIZE 32
+
+#define CHECK_INPUT(x) AT_ASSERTM(x, "Input mismatch")
 
 // CTA size
 sycl::range<3> nthreads(1, 1, THREADS);
@@ -77,7 +77,7 @@ segment_coo_kernel(const scalar_t *src_data,
   if (row_idx < E) {
     uint64_t offset = IndexToOffset<int64_t, uint64_t, -1>::get(
         row_idx, index_info);
-   uint64_t idx = index_info.data[offset], next_idx;
+    uint64_t idx = index_info.data[offset], next_idx;
     uint64_t out_idx = (row_idx / D) * N + idx;
 
     scalar_t val = HAS_VAL ? src_data[row_idx] : (scalar_t)1, tmp;
@@ -85,9 +85,8 @@ segment_coo_kernel(const scalar_t *src_data,
 #pragma unroll
     for (int i = 1; i < SUB_GRP_SIZE; i *= 2) {
       // Parallel reduction inside a single warp.
-      //tmp = __devicelib_ConvertFToBF16INTEL(SHFL_UP_SYNC(__devicelib_ConvertBF16ToFINTEL(val), i, item_ct1));
-      tmp = SHFL_UP_SYNC(val, i, item_ct1);
-      next_idx = SHFL_UP_SYNC(idx, i, item_ct1);
+      tmp = sycl::shift_group_right(item_ct1.get_sub_group(), val, i);
+      next_idx = sycl::shift_group_right(item_ct1.get_sub_group(), idx, i);
       if (lane_idx >= i && row_idx / D == (row_idx - i) / D) {
         assert(idx >= next_idx);
         if (idx == next_idx)
@@ -95,7 +94,7 @@ segment_coo_kernel(const scalar_t *src_data,
       }
     }
 
-    next_idx = SHFL_DOWN_SYNC(idx, 1, item_ct1);
+    next_idx = sycl::shift_group_left(item_ct1.get_sub_group(), idx, 1);
     if (lane_idx == SUB_GRP_SIZE - 1 || row_idx / D != (row_idx + 1) / D ||
         idx != next_idx)
       Reducer<scalar_t, REDUCE>::atomic_write(out_data + out_idx, val);
@@ -285,7 +284,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
   AT_DISPATCH_ALL_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, src.scalar_type(), "_", [&] {
     auto src_data = src.data_ptr<scalar_t>();
     auto out_data = out.data_ptr<scalar_t>();
-
+    
     AT_DISPATCH_REDUCTION_TYPES(reduce, [&] {
       if (!optional_out.has_value())
         out.fill_(Reducer<scalar_t, REDUCE>::init());
