@@ -25,33 +25,33 @@ const std::map<std::string, ReductionType> reduce2REDUCE = {
     }}                                                                         \
     }()
 
-template <typename scalar_t, ReductionType REDUCE> struct Reducer {
-  static inline scalar_t init() {
-    return (scalar_t)0;
+template <ReductionType REDUCE> struct Reducer {
+  static inline float init() {
+    return (float)0;
   }
 
-  static inline void update(scalar_t *val,
-                                                scalar_t new_val) {
+  static inline void update(float *val,
+                                                float new_val) {
     if (REDUCE == SUM || REDUCE == MEAN)
       *val = *val + new_val;
   }
 
-  static inline void update(scalar_t *val, scalar_t new_val,
+  static inline void update(float *val, float new_val,
                                                 int64_t *arg, int64_t new_arg) {
     if (REDUCE == SUM || REDUCE == MEAN)
       *val = *val + new_val;
     }
 
-  static inline void write(scalar_t *address, scalar_t val,
+  static inline void write(float *address, float val,
                                                int64_t *arg_address,
                                                int64_t arg, int count) {
     if (REDUCE == SUM)
       *address = val;
     else if (REDUCE == MEAN)
-      *address = val / (scalar_t)(count > 0 ? count : 1);
+      *address = val / (float)(count > 0 ? count : 1);
   }
 
-  static inline void atomic_write(scalar_t *address, scalar_t val) {
+  static inline void atomic_write(float *address, float val) {
     if (REDUCE == SUM || REDUCE == MEAN){
       atomic_add_float(address, val);
     }

@@ -60,9 +60,9 @@ bool select_custom_device() {
 
 template <typename scalar_t, ReductionType REDUCE, bool HAS_VAL>
 void
-segment_coo_kernel(const scalar_t *src_data,
+segment_coo_kernel(const float *src_data,
                    const TensorInfo<int64_t, uint64_t> index_info,
-                   scalar_t *out_data, size_t E, size_t N,
+                   float *out_data, size_t E, size_t N,
                    const sycl::nd_item<3> &item_ct1) {
 
   // Each thread processes exactly one entry. Within a warp, we perform a
@@ -80,9 +80,9 @@ segment_coo_kernel(const scalar_t *src_data,
     uint64_t idx = index_info.data[offset], next_idx;
     uint64_t out_idx = (row_idx / D) * N + idx;
 
-    scalar_t val = HAS_VAL ? src_data[row_idx] : (scalar_t)1, tmp;
+    float val = HAS_VAL ? src_data[row_idx] : (float)1, tmp;
 
-#pragma unroll
+  #pragma unroll
     for (int i = 1; i < SUB_GRP_SIZE; i *= 2) {
       // Parallel reduction inside a single warp.
       tmp = sycl::shift_group_right(item_ct1.get_sub_group(), val, i);
@@ -90,22 +90,22 @@ segment_coo_kernel(const scalar_t *src_data,
       if (lane_idx >= i && row_idx / D == (row_idx - i) / D) {
         assert(idx >= next_idx);
         if (idx == next_idx)
-          Reducer<scalar_t, REDUCE>::update(&val, tmp);
+          Reducer<REDUCE>::update(&val, tmp);
       }
     }
 
     next_idx = sycl::shift_group_left(item_ct1.get_sub_group(), idx, 1);
     if (lane_idx == SUB_GRP_SIZE - 1 || row_idx / D != (row_idx + 1) / D ||
         idx != next_idx)
-      Reducer<scalar_t, REDUCE>::atomic_write(out_data + out_idx, val);
+      Reducer<REDUCE>::atomic_write(out_data + out_idx, val);
   }
 }
 
 template <typename scalar_t>
 void segment_coo_arg_kernel(
-    const scalar_t *src_data,
+    const float *src_data,
     const TensorInfo<int64_t, uint64_t> index_info,
-    scalar_t *out_data, uint64_t *arg_out_data, size_t E, size_t N,
+    float *out_data, uint64_t *arg_out_data, size_t E, size_t N,
     const sycl::nd_item<3> &item_ct1) {
 
   uint64_t row_idx = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
@@ -118,7 +118,7 @@ void segment_coo_arg_kernel(
    uint64_t idx = index_info.data[offset];
     uint64_t out_idx = (row_idx / D) * N + idx;
 
-    scalar_t val = *(out_data + out_idx);
+    float val = *(out_data + out_idx);
     if (src_data[row_idx] == val)
       arg_out_data[out_idx] = row_idx % D;
   }
@@ -126,9 +126,9 @@ void segment_coo_arg_kernel(
 
 template <typename scalar_t, ReductionType REDUCE, uint64_t TB>
 void segment_coo_broadcast_kernel(
-    const scalar_t *src_data,
+    const float *src_data,
     const TensorInfo<int64_t, uint64_t> index_info,
-    scalar_t *out_data, size_t E, size_t K, size_t N,
+    float *out_data, size_t E, size_t K, size_t N,
     const sycl::nd_item<3> &item_ct1) {
 
   // Each thread processes a single column and `TB` index entries. Coalesced
@@ -153,9 +153,9 @@ void segment_coo_broadcast_kernel(
         dim_start * D + row_start, index_info);
     uint64_t idx1 = *(index_info.data + offset), idx2;
 
-    scalar_t val = src_data[K * (dim_start * D + row_start) + col_idx];
+    float val = src_data[K * (dim_start * D + row_start) + col_idx];
 
-#pragma unroll
+    #pragma unroll
     for (uint64_t i = 1; i < TB; i++) {
       if (row_start + i >= D)
         break;
@@ -164,10 +164,10 @@ void segment_coo_broadcast_kernel(
                    i * index_info.strides[index_info.dims - 1]);
       assert(idx1 <= idx2);
       if (idx1 == idx2) {
-        Reducer<scalar_t, REDUCE>::update(
+        Reducer<REDUCE>::update(
             &val, src_data[K * (dim_start * D + row_start + i) + col_idx]);
       } else {
-        Reducer<scalar_t, REDUCE>::atomic_write(
+        Reducer<REDUCE>::atomic_write(
             out_data + (dim_start * N + idx1) * K + col_idx, val);
         val = src_data[K * (dim_start * D + row_start + i) + col_idx];
       }
@@ -175,16 +175,16 @@ void segment_coo_broadcast_kernel(
       idx1 = idx2;
     }
 
-    Reducer<scalar_t, REDUCE>::atomic_write(
+    Reducer<REDUCE>::atomic_write(
         out_data + (dim_start * N + idx1) * K + col_idx, val);
   }
 }
 
 template <typename scalar_t>
 void segment_coo_arg_broadcast_kernel(
-    const scalar_t *src_data,
+    const float *src_data,
     const TensorInfo<int64_t, uint64_t> index_info,
-    scalar_t *out_data,uint64_t *arg_out_data, size_t E, size_t K, size_t N,
+    float *out_data,uint64_t *arg_out_data, size_t E, size_t K, size_t N,
     const sycl::nd_item<3> &item_ct1) {
 
   uint64_t thread_idx = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
@@ -199,7 +199,7 @@ void segment_coo_arg_broadcast_kernel(
     uint64_t idx = *(index_info.data + offset);
     uint64_t out_idx = ((row_idx / D) * N + idx) * K + col_idx;
 
-    scalar_t val = *(out_data + out_idx);
+    float val = *(out_data + out_idx);
     if (src_data[thread_idx] == val)
       arg_out_data[out_idx] = row_idx % D;
   }
@@ -282,13 +282,13 @@ segment_coo(torch::Tensor src, torch::Tensor index,
   // }
 
   AT_DISPATCH_ALL_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, src.scalar_type(), "_", [&] {
-    auto src_data = src.data_ptr<scalar_t>();
-    auto out_data = out.data_ptr<scalar_t>();
+    auto src_data = src.data_ptr<float>();
+    auto out_data = out.data_ptr<float>();
     
     AT_DISPATCH_REDUCTION_TYPES(reduce, [&] {
       if (!optional_out.has_value())
-        out.fill_(Reducer<scalar_t, REDUCE>::init());
-
+        out.fill_(Reducer<REDUCE>::init());
+        
       if (K == 1){
         stream.submit([&](sycl::handler &cgh) {
           sycl::range<3> global_range(1, 1, BLOCKS(1, E) * THREADS);
@@ -335,7 +335,7 @@ segment_coo(torch::Tensor src, torch::Tensor index,
       }
       if (REDUCE == MEAN) {
         stream.submit([&](sycl::handler &cgh) {
-          auto count_data = arg_out.value().data_ptr<scalar_t>();
+          auto count_data = arg_out.value().data_ptr<float>();
           // auto global_range = BLOCKS(1, E) * nthreads;
           sycl::range<3> global_range(1, 1, BLOCKS(1, E) * THREADS);
           cgh.parallel_for(sycl::nd_range<3>(global_range, nthreads), 
@@ -362,9 +362,9 @@ segment_coo(torch::Tensor src, torch::Tensor index,
 
 template <typename scalar_t>
 void
-gather_coo_kernel(const scalar_t *src_data,
+gather_coo_kernel(const float *src_data,
                   const TensorInfo<int64_t, uint64_t> index_info,
-                  scalar_t *out_data, size_t E, size_t N,
+                  float *out_data, size_t E, size_t N,
                   const sycl::nd_item<3> &item_ct1) {
 
   uint64_t row_idx = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
@@ -384,9 +384,9 @@ gather_coo_kernel(const scalar_t *src_data,
 
 template <typename scalar_t>
 void gather_coo_broadcast_kernel(
-    const scalar_t *src_data,
+    const float *src_data,
     const TensorInfo<int64_t, uint64_t> index_info,
-    scalar_t *out_data, size_t E, size_t K, size_t N,
+    float *out_data, size_t E, size_t K, size_t N,
     const sycl::nd_item<3> &item_ct1) {
 
   uint64_t thread_idx = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
@@ -447,8 +447,8 @@ torch::Tensor gather_coo(torch::Tensor src, torch::Tensor index,
   sycl::queue &stream = dev_ct1.default_queue();
 
   AT_DISPATCH_ALL_TYPES_AND2(at::ScalarType::Half, at::ScalarType::BFloat16, src.scalar_type(), "_", [&] {
-    auto src_data = src.data_ptr<scalar_t>();
-    auto out_data = out.data_ptr<scalar_t>();
+    auto src_data = src.data_ptr<float>();
+    auto out_data = out.data_ptr<float>();
 
     if (K == 1){
       stream.submit([&](sycl::handler &cgh) {
