@@ -17,7 +17,7 @@ def import_gridencoder_backend(dpcpp_backend):
 
     if dpcpp_backend:
         try:
-            import _gridencoder_dpcpp as backend
+            import dpcpp._gridencoder_dpcpp as backend
             print("Import DPCPP gridencoder module as backend......")
         except ImportError:
             from .backend import _dpcpp_backend as backend

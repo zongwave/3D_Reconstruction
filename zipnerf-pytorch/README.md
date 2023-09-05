@@ -79,6 +79,18 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
     bash ./run_render.sh dpcpp
   ```
 
+### Enable pytorch profiler and function profiling
+  The pytorch profiler can provide detailed information about the running time of each part of a step.  
+  https://pytorch.org/docs/stable/profiler.html  
+  Add the following setting in run_train.sh to enable pytorch_profiler:   
+  ```--gin_bindings="Config.enable_pytorch_profiler=True"```
+  *enabling pytorch_profiler has a slight impact on the time of function profiling, so try to avoid enabling them at the same time.  
+
+  Function profiling stores some information in events, and you can see the running time trend of some functions or components in tensorboard.  
+  Add the following setting in run_train.sh to disable function profiling:   
+  ```--gin_bindings="Config.enable_function_profiling=False"```  
+  When function profiling is enabled, the profiling results will be output after the training and the profiling figure named "profiling.png" will be saved under exp_path.  
+ 
 ## News
 - (5.26) Implement the latest version of ZipNeRF [https://arxiv.org/abs/2304.06706](https://arxiv.org/abs/2304.06706).
 - (5.22) Add extracting mesh; add logging,checkpointing system

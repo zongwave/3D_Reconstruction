@@ -297,11 +297,16 @@ void kernel_grid_backward(
     const uint32_t gridtype,
     const bool align_corners,
     const uint32_t interp,
+    local_accessor<int> indices,
+    local_accessor<float> wgrid,
+    local_accessor<bool> issue,
     const sycl::nd_item<3> &item_ct1) {
 
     const uint32_t b = (item_ct1.get_group(2) * item_ct1.get_local_range(2) +
                         item_ct1.get_local_id(2)) *
                        N_C / C;
+    uint32_t id = item_ct1.get_local_linear_id();
+    issue[id] = false;
     if (b >= B) return;
 
     const uint32_t level = item_ct1.get_group(1);
@@ -384,8 +389,27 @@ void kernel_grid_backward(
         } else {
             #pragma unroll
             for (uint32_t c = 0; c < N_C; c++) {
-                dpct::atomic_fetch_add(
-                    &grad_grid[index + c], w * grad_cur[c]);
+                wgrid[id] = w * grad_cur[c];
+                indices[id] = index;
+                issue[id] = true;
+
+                #if INTEL_GPU == 1
+                for (uint32_t exp = 0; exp < 2; exp++) {
+                    uint32_t ngbr = id + (1 << exp);	//neighbour id
+
+                    item_ct1.barrier(sycl::access::fence_space::local_space);
+
+                    if ((id % (1 << (exp + 1))) == 0 && indices[id] == indices[ngbr] && issue[id] && issue[ngbr]) {
+                        wgrid[id] += wgrid[ngbr];
+                        issue[ngbr] = false;
+                    }
+                    item_ct1.barrier(sycl::access::fence_space::local_space);
+                }
+                #endif
+
+                if (issue[id]) {
+                    dpct::atomic_fetch_add(&grad_grid[index + c], wgrid[id]);
+                }
             }
         }
      }
@@ -523,13 +547,19 @@ void kernel_grid_backward_wrapper(
         1, L, div_round_up(B * C / N_C, N_THREAD)};
     switch (C) {
         case 1:
-        q_ct1.parallel_for(
-            sycl::nd_range<3>(blocks_hashgrid * sycl::range<3>(1, 1, N_THREAD),
-                              sycl::range<3>(1, 1, N_THREAD)),
-            [=](sycl::nd_item<3> item_ct1) {
-                kernel_grid_backward<scalar_t, D, 1, 1>(
-                    grad, inputs, embeddings, offsets, grad_embeddings, B, L, S,
-                    H, gridtype, align_corners, interp, item_ct1);
+        q_ct1.submit([&](sycl::handler& h) {
+            local_accessor<int> indices{N_THREAD, h};
+            local_accessor<float> wgrid{N_THREAD, h};
+            local_accessor<bool> issue{N_THREAD, h};
+
+            q_ct1.parallel_for(
+                sycl::nd_range<3>(blocks_hashgrid * sycl::range<3>(1, 1, N_THREAD),
+                                  sycl::range<3>(1, 1, N_THREAD)),
+                [=](sycl::nd_item<3> item_ct1)  {
+                    kernel_grid_backward<scalar_t, D, 1, 1>(
+                        grad, inputs, embeddings, offsets, grad_embeddings, B, L, S,
+                        H, gridtype, align_corners, interp, indices, wgrid, issue, item_ct1);
+                });
             });
             if (dy_dx) q_ct1.parallel_for(
                 sycl::nd_range<3>(
@@ -542,13 +572,19 @@ void kernel_grid_backward_wrapper(
                 });
             break;
         case 2:
-        q_ct1.parallel_for(
-            sycl::nd_range<3>(blocks_hashgrid * sycl::range<3>(1, 1, N_THREAD),
-                              sycl::range<3>(1, 1, N_THREAD)),
-            [=](sycl::nd_item<3> item_ct1) {
-                kernel_grid_backward<scalar_t, D, 2, 2>(
-                    grad, inputs, embeddings, offsets, grad_embeddings, B, L, S,
-                    H, gridtype, align_corners, interp, item_ct1);
+        q_ct1.submit([&](sycl::handler& h) {
+            local_accessor<int> indices{N_THREAD, h};
+            local_accessor<float> wgrid{N_THREAD, h};
+            local_accessor<bool> issue{N_THREAD, h};
+
+            q_ct1.parallel_for(
+                sycl::nd_range<3>(blocks_hashgrid * sycl::range<3>(1, 1, N_THREAD),
+                                  sycl::range<3>(1, 1, N_THREAD)),
+                [=](sycl::nd_item<3> item_ct1) {
+                    kernel_grid_backward<scalar_t, D, 2, 2>(
+                        grad, inputs, embeddings, offsets, grad_embeddings, B, L, S,
+                        H, gridtype, align_corners, interp, indices, wgrid, issue, item_ct1);
+                });
             });
             if (dy_dx) q_ct1.parallel_for(
                 sycl::nd_range<3>(
@@ -561,13 +597,19 @@ void kernel_grid_backward_wrapper(
                 });
             break;
         case 4:
-        q_ct1.parallel_for(
-            sycl::nd_range<3>(blocks_hashgrid * sycl::range<3>(1, 1, N_THREAD),
-                              sycl::range<3>(1, 1, N_THREAD)),
-            [=](sycl::nd_item<3> item_ct1) {
-                kernel_grid_backward<scalar_t, D, 4, 2>(
-                    grad, inputs, embeddings, offsets, grad_embeddings, B, L, S,
-                    H, gridtype, align_corners, interp, item_ct1);
+        q_ct1.submit([&](sycl::handler& h) {
+            local_accessor<int> indices{N_THREAD, h};
+            local_accessor<float> wgrid{N_THREAD, h};
+            local_accessor<bool> issue{N_THREAD, h};
+
+            q_ct1.parallel_for(
+                sycl::nd_range<3>(blocks_hashgrid * sycl::range<3>(1, 1, N_THREAD),
+                                  sycl::range<3>(1, 1, N_THREAD)),
+                [=](sycl::nd_item<3> item_ct1) {
+                    kernel_grid_backward<scalar_t, D, 4, 2>(
+                        grad, inputs, embeddings, offsets, grad_embeddings, B, L, S,
+                        H, gridtype, align_corners, interp, indices, wgrid, issue, item_ct1);
+                });
             });
             if (dy_dx) q_ct1.parallel_for(
                 sycl::nd_range<3>(
@@ -580,13 +622,19 @@ void kernel_grid_backward_wrapper(
                 });
             break;
         case 8:
-        q_ct1.parallel_for(
-            sycl::nd_range<3>(blocks_hashgrid * sycl::range<3>(1, 1, N_THREAD),
-                              sycl::range<3>(1, 1, N_THREAD)),
-            [=](sycl::nd_item<3> item_ct1) {
-                kernel_grid_backward<scalar_t, D, 8, 2>(
-                    grad, inputs, embeddings, offsets, grad_embeddings, B, L, S,
-                    H, gridtype, align_corners, interp, item_ct1);
+        q_ct1.submit([&](sycl::handler& h) {
+            local_accessor<int> indices{N_THREAD, h};
+            local_accessor<float> wgrid{N_THREAD, h};
+            local_accessor<bool> issue{N_THREAD, h};
+
+            q_ct1.parallel_for(
+                sycl::nd_range<3>(blocks_hashgrid * sycl::range<3>(1, 1, N_THREAD),
+                                  sycl::range<3>(1, 1, N_THREAD)),
+                [=](sycl::nd_item<3> item_ct1)  {
+                    kernel_grid_backward<scalar_t, D, 8, 2>(
+                        grad, inputs, embeddings, offsets, grad_embeddings, B, L, S,
+                        H, gridtype, align_corners, interp, indices, wgrid, issue, item_ct1);
+                });
             });
             if (dy_dx) q_ct1.parallel_for(
                 sycl::nd_range<3>(

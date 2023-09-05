@@ -14,6 +14,8 @@ from internal import utils
 import numpy as np
 from torch.utils._pytree import tree_map, tree_flatten
 from torch_scatter import segment_coo
+from collections import defaultdict
+import matplotlib.pyplot as plt
 
 
 def tree_reduce(fn, tree, initializer=0):
@@ -248,3 +250,89 @@ def create_optimizer(config: configs.Config, model):
     optimizer = torch.optim.Adam(model.parameters(), lr=config.lr_init, **adam_kwargs)
 
     return optimizer, lr_fn_main
+
+def profiling(profiling, total_time, save_path):
+    fig, axs = plt.subplots(2 , 2, figsize=(12, 12))
+    axs = axs.flatten()
+    
+    mlp2mid = {'propmlp0':0, 'propmlp1':1,'mlp':2,'propmlp0.forward':3, 'propmlp1.forward':4,'mlp.forward':5}
+    mid2mlpname = {0:'propmlp0', 1:'propmlp1',2:'mlp', 3:'propmlp0.forward', 4:'propmlp1.forward',5:'mlp.forward'}
+    mid2color={0:'#195EA3', 1:'#4292E2', 2:'#B3D3F3', 3:'#EA762E', 4:'#EF9863',5:'#F7CDB3'}
+    x = defaultdict(list)
+    y = defaultdict(list)
+    percent_y = defaultdict(list)
+    width = 0.4
+    max_time_y=0
+
+    # def autolabel(axes, rects, bottoms=None):
+    #     if bottoms is None:
+    #         bottoms = [0] * len(rects)
+    #     for rect, bottom in zip(rects,bottoms):
+    #         height = rect.get_height()
+    #         print(height)
+    #         if height > 5:
+    #             axes.text(rect.get_x()+rect.get_width()/2.-0.08, height/2+bottom, f'{height:.1f}%', size=10)
+    
+    # fig0 (upper left)
+    fig0_x = [k.split('/')[-1] for k, v in profiling.items() if 'profile/' in k]
+    fig0_y = [v/total_time*100 for k, v in profiling.items() if 'profile/' in k]
+    
+    bar = axs[0].bar(fig0_x,fig0_y,color='#9DDBB5',width=width,edgecolor='black',label='training stages')
+    # autolabel(axs[0],bar)
+
+
+    for k, v in profiling.items():
+        if 'profile/' in k:
+                max_time_y = max(v, max_time_y)
+        else:
+            prefix = k.split('/')[0].split('.')
+            func_name = '.'.join( prefix[2:] if len(prefix)<3 else prefix[-2:] )
+            mlp_name = k.split('/')[-1]
+
+            x[mlp2mid[mlp_name]].append(func_name)
+            y[mlp2mid[mlp_name]].append(v/total_time*100)
+            percent_y[mlp2mid[mlp_name]].append(v/profiling['profile/forward']*100)
+    
+    func2bottom = defaultdict(int)
+    func2percent_bottom = defaultdict(int)
+    # fig1&2 (upper right & lower left)
+    for mid in range(3):
+        bottom = []
+        percent_bottom = []
+        for func, h1, h2 in zip(x[mid],y[mid],percent_y[mid]):
+            bottom.append(func2bottom[func])
+            percent_bottom.append(func2percent_bottom[func])
+            func2bottom[func] += h1
+            func2percent_bottom[func] += h2
+        bar = axs[1].bar(x[mid],y[mid],color=mid2color[mid],label=mid2mlpname[mid],width=width,edgecolor='black',bottom=bottom) 
+        # autolabel(axs[1],bar,bottom)
+        bar = axs[2].bar(x[mid],percent_y[mid],color=mid2color[mid],label=mid2mlpname[mid],width=width,edgecolor='black',bottom=percent_bottom) 
+        # autolabel(axs[2],bar,percent_bottom)
+    
+    # fig3 (lower right)
+    for mid in range(3,6):
+        percent_bottom = []
+        for func, h3 in zip(x[mid],percent_y[mid]):
+            percent_bottom.append(func2percent_bottom[func])
+            func2percent_bottom[func] += h3
+        bar = axs[3].bar(x[mid],percent_y[mid],color=mid2color[mid],label=mid2mlpname[mid],width=width,edgecolor='black',bottom=percent_bottom) 
+        # autolabel(axs[3],bar,percent_bottom)
+
+    axs[0].set_xlim([-2,4])
+    axs[0].set_title("The proportion of component time consumption during training")
+    axs[1].set_title("The proportion of function time consumption during training")
+    axs[2].set_title("The proportion of function time consumption during forward")
+    axs[3].set_title("The proportion of function time consumption during forward")
+
+    for sid in range(0,4):
+        axs[sid].set_ylabel("Percentage (%)")
+        axs[sid].set_ylim([0,100])
+        axs[sid].legend(  shadow=True)
+    fig.tight_layout()
+    for ax in axs:
+        plt.sca(ax)
+        plt.xticks(rotation = 45)
+        plt.tight_layout()
+    plt.gcf().subplots_adjust(left=0.05,right=0.95,top=0.95,bottom=0.15) 
+    plt.savefig(save_path)
+    
