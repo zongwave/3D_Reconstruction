@@ -55,7 +55,6 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   wget http://storage.googleapis.com/gresearch/refraw360/360_v2.zip
   mkdir 360_v2
   unzip 360_v2.zip -d 360_v2
-  mv 360_v2 data
   rm 360_v2.zip
   ```
 
@@ -80,18 +79,6 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
     bash ./run_render.sh dpcpp
   ```
 
-#### Fix for 'Double type is not supported on this platform' on Intel DG2 
-  
-  In case ```cd segment_coo/dpcpp && make DEVICE=INTEL_GPU``` is not compiling. Add:
-  ```
-    export OverrideDefaultFP64Settings=1 
-    export IGC_EnableDPEmulation=1 
-  ```
-  After the build, put back the flags to 0 in order to succesfully run the code. 
-   ```
-    export OverrideDefaultFP64Settings=0 
-    export IGC_EnableDPEmulation=0 
-  ```
 ## News
 - (5.26) Implement the latest version of ZipNeRF [https://arxiv.org/abs/2304.06706](https://arxiv.org/abs/2304.06706).
 - (5.22) Add extracting mesh; add logging,checkpointing system
