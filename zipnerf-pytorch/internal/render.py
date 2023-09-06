@@ -106,8 +106,8 @@ def cast_rays(tdist, origins, directions, cam_dirs, radii, rand=True, n=7, m=3, 
     a tuple of arrays of means and covariances.
   """
     if acc_sampler:
-        t0 = tdist[::2]
-        t1 = tdist[1::2]
+        t0 = tdist[0, ..., None]
+        t1 = tdist[1, ..., None]
     else:
         t0 = tdist[..., :-1, None]
         t1 = tdist[..., 1:, None]
@@ -157,10 +157,15 @@ def cast_rays(tdist, origins, directions, cam_dirs, radii, rand=True, n=7, m=3, 
     return means, stds
 
 
-def compute_alpha_weights(density, tdist, dirs, opaque_background=False):
+def compute_alpha_weights(density, tdist, dirs, opaque_background=False, acc_sampler=False):
     """Helper function for computing alpha compositing weights."""
-    t_delta = tdist[..., 1:] - tdist[..., :-1]
+    if acc_sampler:
+        t_delta = tdist[1] - tdist[0]
+    else:
+        t_delta = tdist[..., 1:] - tdist[..., :-1]
+
     delta = t_delta * torch.norm(dirs[..., None, :], dim=-1)
+
     density_delta = density * delta
 
     if opaque_background:
@@ -185,7 +190,8 @@ def volumetric_rendering(rgbs,
                          bg_rgbs,
                          t_far,
                          compute_extras,
-                         extras=None):
+                         extras=None,
+                         acc_sampler=False):
     """Volumetric Rendering Function.
 
   Args:
@@ -208,7 +214,12 @@ def volumetric_rendering(rgbs,
     acc = weights.sum(dim=-1)
     bg_w = (1 - acc[..., None]).clamp_min(0.)  # The weight of the background.
     rgb = (weights[..., None] * rgbs).sum(dim=-2) + bg_w * bg_rgbs
-    t_mids = 0.5 * (tdist[..., :-1] + tdist[..., 1:])
+
+    if acc_sampler:
+        t_mids = 0.5 * (tdist[0] + tdist[1])
+    else:
+        t_mids = 0.5 * (tdist[..., :-1] + tdist[..., 1:])
+
     depth = (weights * t_mids).sum(dim=-1)
     rendering['rgb'] = rgb
     rendering['depth'] = depth
@@ -222,15 +233,23 @@ def volumetric_rendering(rgbs,
 
         expectation = lambda x: (weights * x).sum(dim=-1) / acc.clamp_min(eps)
         # For numerical stability this expectation is computing using log-distance.
-        rendering['distance_mean'] = (
-            torch.clip(
-                torch.nan_to_num(torch.exp(expectation(torch.log(t_mids))), torch.inf),
-                tdist[..., 0], tdist[..., -1]))
-
+        if acc_sampler:
+            rendering['distance_mean'] = (
+                torch.clip(
+                    torch.nan_to_num(torch.exp(expectation(torch.log(t_mids))), torch.inf),
+                    tdist[0, ..., 0], tdist[1, ..., -1]))
+        else:
+            rendering['distance_mean'] = (
+                torch.clip(
+                    torch.nan_to_num(torch.exp(expectation(torch.log(t_mids))), torch.inf),
+                    tdist[..., 0], tdist[..., -1]))
         # Add an extra fencepost with the far distance at the end of each ray, with
         # whatever weight is needed to make the new weight vector sum to exactly 1
         # (`weights` is only guaranteed to sum to <= 1, not == 1).
-        t_aug = torch.cat([tdist, t_far], dim=-1)
+        if acc_sampler:
+            t_aug = torch.cat([0.5 * (tdist[0] + tdist[1]), t_far], dim=-1)
+        else:
+            t_aug = torch.cat([tdist, t_far], dim=-1)
         weights_aug = torch.cat([weights, bg_w], dim=-1)
 
         ps = [5, 50, 95]

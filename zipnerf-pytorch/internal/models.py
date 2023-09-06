@@ -153,6 +153,7 @@ class Model(nn.Module):
 
         ray_history = []
         renderings = []
+        acc_sampler = False
         for i_level in range(self.num_levels):
             function_profiling={}
             is_prop = i_level < (self.num_levels - 1)
@@ -199,6 +200,7 @@ class Model(nn.Module):
 
             # Draw sampled intervals from each ray's current weights.
             stime=time.time()
+
             sdist = stepfun.sample_intervals(
                 rand,
                 sdist,
@@ -213,36 +215,35 @@ class Model(nn.Module):
             if self.stop_level_grad:
                 sdist = sdist.detach()
 
-            #print(f"sdist shape:{sdist.shape}")
+            if self.config.acc_sampler and i_level == 0:
+                acc_sampler = True
+                rays_o = batch['origins'].view(-1, 3)
+                rays_d = batch['directions'].view(-1, 3)
+                near_plane = batch['near'].view(-1)[0].item()
+                far_plane = batch['far'].view(-1)[0].item()
 
-            if self.config.acc_sampler:
-                if i_level == 0:
-                    rays_o = batch['origins'].view(-1, 3)
-                    rays_d = batch['directions'].view(-1, 3)
-                    near_plane = batch['near'].view(-1)[0].item()
-                    far_plane = batch['far'].view(-1)[0].item()
-
-                    self.estimator.update_esitmator(train_step)
-                    #print(f"train_frac: {train_frac}, train_step:{train_step}")
-                    train_step += 1
-                    s_starts, s_ends, weights, _, _, _ = self.estimator.acc_sampling(rays_o=rays_o,
+                self.estimator.update_esitmator(train_step)
+                #print(f"train_frac: {train_frac}, train_step:{train_step}")
+                train_step += 1
+                s_starts, s_ends, weights, _, _, _ = self.estimator.acc_sampling(
+                                                        rays_o=rays_o,
                                                         rays_d=rays_d,
                                                         near_plane=near_plane,
-                                                        far_plane=far_plane)
+                                                        far_plane=far_plane,
+                                                        num_samples=num_samples)
 
-                    valide_ray_counts = s_starts.shape[0]
-                    near = batch['near'][:valide_ray_counts, ...].to("cuda:0")
-                    far = batch['far'][:valide_ray_counts, ...].to("cuda:0")
+                _, s_to_t = coord.construct_ray_warps(self.raydist_fn, batch['near'], batch['far'], self.power_lambda)
 
-                    _, s_to_t = coord.construct_ray_warps(self.raydist_fn, near, far, self.power_lambda)
-                    tdist = s_to_t(s_ends) - s_to_t(s_starts)
-                    print(f"zipnerf sample_intervals t_starts: {tdist.shape}, {tdist}")
-                    print(f"zipnerf sample_intervals weights: {weights}, {weights}")
+                s_starts = s_starts.unsqueeze(1).unsqueeze(2)
+                s_ends = s_ends.unsqueeze(1).unsqueeze(2)
+                t_starts = s_to_t(s_starts)
+                t_ends = s_to_t(s_ends)
+                tdist = torch.stack((t_starts, t_ends), dim=0)
+                #weights = weights.unsqueeze(1).unsqueeze(2)
             else:
                 # Convert normalized distances to metric distances.
                 tdist = s_to_t(sdist)
-            #print(f"Model forward: MLP name:{mlpname}, sdist.shape:{sdist.shape}, {sdist}")
-            #print(f"tdist shape:{tdist.shape}, {tdist}")
+                acc_sampler = False
 
             # Cast our rays, by turning our distance intervals into Gaussians.
             stime=time.time()
@@ -254,7 +255,7 @@ class Model(nn.Module):
                 batch['radii'],
                 rand,
                 std_scale=self.std_scale,
-                #acc_sampler=self.config.acc_sampler
+                acc_sampler=acc_sampler
                 )
             ttime=time.time()
             function_profiling['profile.forward.cast_rays/'+mlpname]=ttime-stime
@@ -285,6 +286,7 @@ class Model(nn.Module):
                 tdist,
                 batch['directions'],
                 opaque_background=self.opaque_background,
+                acc_sampler=acc_sampler
             )[0]
             ttime=time.time()
             function_profiling['profile.forward.compute_alpha_weights/'+mlpname]=ttime-stime
@@ -328,7 +330,8 @@ class Model(nn.Module):
                     k: v
                     for k, v in ray_results.items()
                     if k.startswith('normals') or k in ['roughness']
-                })
+                },
+                acc_sampler=acc_sampler)
             ttime=time.time()
             function_profiling['profile.forward.volumetric_rendering/'+mlpname]=ttime-stime
 
@@ -538,7 +541,6 @@ class MLP(nn.Module):
         ttime=time.time()
         function_profiling['predict_density.get_weighted_feature']=ttime-stime
 
-        #print(f"==================MLP features shpae:{features.shape}")
         if self.scale_featurization:
             stime = time.time()
             with torch.no_grad():
@@ -594,7 +596,6 @@ class MLP(nn.Module):
       normals_pred: [..., 3], or None.
       roughness: [..., 1], or None.
     """
-        #print(f"MLP forward: means.shape:{means.shape}, stds.shape:{stds.shape}")
         get_density_stime = time.time()
         if self.disable_density_normals:
             raw_density, x, means_contract, function_profiling = self.predict_density(means, stds, rand=rand, no_warp=no_warp)

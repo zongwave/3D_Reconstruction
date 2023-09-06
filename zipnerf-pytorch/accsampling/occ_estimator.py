@@ -117,8 +117,6 @@ class OccEstimator():
         sample_masks = torch.zeros_like(batch_rays, dtype=torch.bool, device=t_starts.device)
         sample_masks[sample_rays] = True
 
-        #print(f"sample_rays:{sample_rays.shape}{sample_rays}, sample_counts:{sample_counts.shape}{sample_counts}, sample_masks:{sample_masks.shape}{sample_masks}")
-
         rand = False
         single_jitter=False
         init_s_near = 0.
@@ -131,7 +129,7 @@ class OccEstimator():
         start_idx = 0
         assert len(sample_rays) == len(sample_counts)
         for mask, ray, count in zip(sample_masks, sample_rays, sample_counts):
-            if mask is True:
+            if mask:
                 end_idx = start_idx + count
                 s_start = t_starts[start_idx:end_idx]
                 s_end = t_ends[start_idx:end_idx]
@@ -144,25 +142,21 @@ class OccEstimator():
                     torch.full_like(s_start[..., :], -torch.inf))
 
                 logits_resample = logits_resample[..., :-1]
-                s_start = stepfun.sample_intervals(
+                s_start = stepfun.sample(
                     rand,
                     s_start,
                     logits_resample,
                     num_samples,
-                    single_jitter,
-                    domain=(init_s_near, init_s_far))
+                    single_jitter)
                 s_starts[ray, ...] = s_start
 
-                s_end = stepfun.sample_intervals(
+                s_end = stepfun.sample(
                     rand,
                     s_end,
                     logits_resample,
                     num_samples,
-                    single_jitter,
-                    domain=(init_s_near, init_s_far))
+                    single_jitter)
                 s_ends[ray, ...] = s_end
-
-        #print(f"s_starts:{s_starts.shape}, s_ends:{s_ends.shape}")
 
         return s_starts, s_ends
 

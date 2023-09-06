@@ -131,7 +131,7 @@ def main(unused_argv):
                                              num_samples=num_samples)
 
             _, s_to_t = coord.construct_ray_warps(None,  batch['near'], batch['far'], -1.5)
-            tdist = s_to_t(s_ends) - s_to_t(s_starts)
+            t_dists = s_to_t(s_ends) - s_to_t(s_starts)
 
             unique_values = torch.unique(ray_indices)
             value_counts = torch.bincount(ray_indices)
