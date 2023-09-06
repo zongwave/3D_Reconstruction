@@ -31,7 +31,7 @@ if [ "$BACKEND" == "dpcpp" ]; then
       --gin_bindings="Config.acc_sampler = True" \
       --gin_bindings="Config.factor = 4" \
       --gin_bindings="Config.batch_size = 1024" \
-      --gin_bindings="Config.max_steps = 200000" \
+      --gin_bindings="Config.max_steps = 2000" \
       --gin_bindings="Config.render_chunk_size = 1024" \
       --gin_bindings="Config.print_every = 1000" &
       PID=$!

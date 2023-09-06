@@ -110,15 +110,16 @@ def main(unused_argv):
                 dataiter = iter(dataloader)
                 batch = next(dataiter)
 
-            rays_o = batch['origins'].view(-1, 3).to("cuda:0")
-            rays_d = batch['directions'].view(-1, 3).to("cuda:0")
+            for key, value in batch.items():
+                if torch.is_tensor(value):
+                    batch[key] = value.to('cuda')
+
+            rays_o = batch['origins'].view(-1, 3)
+            rays_d = batch['directions'].view(-1, 3)
             near_plane = batch['near'].view(-1)[0].item()
             far_plane = batch['far'].view(-1)[0].item()
 
-            pixels = batch['rgb'].view(-1, 3).to("cuda:0")
-
-            #_, s_to_t = construct_ray_warps(batch['near'].to("cuda:0"), batch['far'].to("cuda:0"))
-
+            pixels = batch['rgb'].view(-1, 3)
 
             num_samples = 32
 
@@ -129,23 +130,14 @@ def main(unused_argv):
                                              far_plane=far_plane,
                                              num_samples=num_samples)
 
-            valide_ray_counts = s_starts.shape[0]
-            near = batch['near'][:valide_ray_counts, ...].to("cuda:0")
-            far = batch['far'][:valide_ray_counts, ...].to("cuda:0")
-
-            _, s_to_t = coord.construct_ray_warps(None, near, far, -1.5)
+            _, s_to_t = coord.construct_ray_warps(None,  batch['near'], batch['far'], -1.5)
             tdist = s_to_t(s_ends) - s_to_t(s_starts)
-
-            #print(f"rays_o:{rays_o.shape}")
-            #print(f"acc_sampling: s_starts shape:{s_starts.shape}, {s_starts}")
 
             unique_values = torch.unique(ray_indices)
             value_counts = torch.bincount(ray_indices)
             ray_sample_dict = {value.item(): count.item() for value, count in zip(unique_values, value_counts)}
 
-            print(f"ray_sample_dict: value_counts:{value_counts}, sum:{torch.sum(value_counts)}")
-            print(f"s_starts:{s_starts.shape}, tdist:{tdist.shape}")
-
+            #print(f"s_starts:{s_starts.shape}, tdist:{tdist.shape}")
 
             rgb, _, _, _ = estimator.acc_rendering(
                                        rays_o=rays_o,
@@ -191,7 +183,11 @@ def main(unused_argv):
                 test_dataiter = iter(test_dataloader)
                 test_batch = next(test_dataiter)
 
-            pixels = test_batch['rgb'].to("cuda:0")
+            for key, value in test_batch.items():
+                if torch.is_tensor(value):
+                    test_batch[key] = value.to('cuda')
+
+            pixels = test_batch['rgb']
 
             # rendering
             rgb, _, _, _ = render_image_with_occgrid(

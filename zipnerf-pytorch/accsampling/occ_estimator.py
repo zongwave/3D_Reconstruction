@@ -97,12 +97,13 @@ class OccEstimator():
                             t_starts,
                             t_ends,
                             weights,
-                            num_samples)
+                            num_samples,
+                            batch_size=rays_o.shape[0])
 
         return s_starts, s_ends, weights, t_starts, t_ends, ray_indices
 
 
-    def sample_intervals(self, ray_indices, t_starts, t_ends, weights, num_samples=64):
+    def sample_intervals(self, ray_indices, t_starts, t_ends, weights, num_samples, batch_size):
 
         num_dim=3
         aabb = self.estimator.aabbs[-1]
@@ -111,54 +112,57 @@ class OccEstimator():
         t_starts = torch.clamp((t_starts - aabb_min[-1]) / (aabb_max[-1] - aabb_min[-1]), min=0.0, max=1.0)
         t_ends = torch.clamp((t_ends - aabb_min[-1]) / (aabb_max[-1] - aabb_min[-1]), min=0.0, max=1.0)
 
-        _, counts = torch.unique(ray_indices, return_counts=True)
-        ray_counts = len(counts)
+        batch_rays = torch.arange(batch_size, device=t_starts.device)
+        sample_rays, sample_counts = torch.unique(ray_indices, return_counts=True)
+        sample_masks = torch.zeros_like(batch_rays, dtype=torch.bool, device=t_starts.device)
+        sample_masks[sample_rays] = True
+
+        #print(f"sample_rays:{sample_rays.shape}{sample_rays}, sample_counts:{sample_counts.shape}{sample_counts}, sample_masks:{sample_masks.shape}{sample_masks}")
 
         rand = False
         single_jitter=False
         init_s_near = 0.
         init_s_far = 1.
 
-        s_start_list = []
-        s_end_list = []
+        init_s_value = torch.linspace(0, 1.0, num_samples, device=t_starts.device)
+        s_starts = init_s_value.repeat(batch_size, 1)
+        s_ends = init_s_value.repeat(batch_size, 1)
 
         start_idx = 0
-        for count in counts:
-            end_idx = start_idx + count
-            s_start = t_starts[start_idx:end_idx]
-            s_end = t_ends[start_idx:end_idx]
-            weight = weights[start_idx:end_idx]
-            start_idx = end_idx
+        assert len(sample_rays) == len(sample_counts)
+        for mask, ray, count in zip(sample_masks, sample_rays, sample_counts):
+            if mask is True:
+                end_idx = start_idx + count
+                s_start = t_starts[start_idx:end_idx]
+                s_end = t_ends[start_idx:end_idx]
+                weight = weights[start_idx:end_idx]
+                start_idx = end_idx
 
-            logits_resample = torch.where(
-                s_end[..., :] > s_start[..., :],
-                torch.log(weight),
-                torch.full_like(s_start[..., :], -torch.inf))
+                logits_resample = torch.where(
+                    s_end[..., :] > s_start[..., :],
+                    torch.log(weight),
+                    torch.full_like(s_start[..., :], -torch.inf))
 
-            logits_resample = logits_resample[..., :-1]
-            s_start = stepfun.sample_intervals(
-                rand,
-                s_start,
-                logits_resample,
-                num_samples,
-                single_jitter,
-                domain=(init_s_near, init_s_far))
-            s_start_list.append(s_start)
+                logits_resample = logits_resample[..., :-1]
+                s_start = stepfun.sample_intervals(
+                    rand,
+                    s_start,
+                    logits_resample,
+                    num_samples,
+                    single_jitter,
+                    domain=(init_s_near, init_s_far))
+                s_starts[ray, ...] = s_start
 
-            s_end = stepfun.sample_intervals(
-                rand,
-                s_end,
-                logits_resample,
-                num_samples,
-                single_jitter,
-                domain=(init_s_near, init_s_far))
-            s_end_list.append(s_end)
+                s_end = stepfun.sample_intervals(
+                    rand,
+                    s_end,
+                    logits_resample,
+                    num_samples,
+                    single_jitter,
+                    domain=(init_s_near, init_s_far))
+                s_ends[ray, ...] = s_end
 
-        s_starts = torch.cat(s_start_list)
-        s_ends = torch.cat(s_end_list)
-
-        s_starts = s_starts.view(ray_counts, 1, 1, num_samples+1)
-        s_ends = s_ends.view(ray_counts, 1, 1, num_samples+1)
+        #print(f"s_starts:{s_starts.shape}, s_ends:{s_ends.shape}")
 
         return s_starts, s_ends
 
@@ -256,8 +260,8 @@ def render_image_with_occgrid(
     height, width = test_batch['origins'].shape[:2]
     num_rays = height * width
 
-    rays_o = test_batch['origins'].view(-1, 3).to("cuda:0")
-    rays_d = test_batch['directions'].view(-1, 3).to("cuda:0")
+    rays_o = test_batch['origins'].view(-1, 3)
+    rays_d = test_batch['directions'].view(-1, 3)
     near_plane = test_batch['near'].view(-1)[0].item()
     far_plane = test_batch['far'].view(-1)[0].item()
 
@@ -338,7 +342,7 @@ def render_image_with_occgrid(
 
         # get rgb and sigma from radiance field
         rgbs, sigmas = rgb_sigma_fn(t_starts, t_ends, ray_indices)
-        # volume rendering using native cuda scan
+
         weights, _, alphas = render_weight_from_density(
             t_starts,
             t_ends,
