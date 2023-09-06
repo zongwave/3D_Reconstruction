@@ -5,11 +5,6 @@ from torch.utils.cpp_extension import load
 
 _src_path = os.path.dirname(os.path.abspath(__file__))
 
-nvcc_flags = [
-    '-O3', '-std=c++14',
-    '-U__CUDA_NO_HALF_OPERATORS__', '-U__CUDA_NO_HALF_CONVERSIONS__', '-U__CUDA_NO_HALF2_OPERATORS__',
-]
-
 if os.name == "posix":
     c_flags = ['-O3', '-std=c++14']
 elif os.name == "nt":
@@ -30,24 +25,13 @@ elif os.name == "nt":
             raise RuntimeError("Could not locate a supported Microsoft Visual C++ installation")
         os.environ["PATH"] += ";" + cl_path
 
-# print("backend.py setting up cuda module segment_coo ......")
-# _cuda_backend = load(name='_segment_coo',
-#                 extra_cflags=c_flags,
-#                 extra_cuda_cflags=nvcc_flags,
-#                 sources=[os.path.join(_src_path, 'src', f) for f in [
-#                     'segment_coo.cu',
-#                     'bindings.cpp',
-#                 ]],
-#                 )
-
-
 print("backend.py setting up dpcpp module segment_coo ......")
 dpcpp_path = os.path.join(_src_path, 'dpcpp')
 # Check if the file exists
 if os.path.exists(dpcpp_path):
-    print("Module file eixists at the specified path.")
+    print("Module file exists at the specified path.")
 else:
-    print("Module file does not eixist at the specified path.")
+    print("Module file does not exist at the specified path.")
 
 sys.path.append(dpcpp_path)
 from .dpcpp.build_dpcpp_backend import compile_backend
@@ -56,4 +40,4 @@ compile_backend(device='cuda')
 
 import _segment_coo_dpcpp as _dpcpp_backend
 
-__all__ = ['_cuda_backend', '_dpcpp_backend']
+__all__ = ['_dpcpp_backend']

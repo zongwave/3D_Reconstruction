@@ -315,7 +315,7 @@ class Model(nn.Module):
                                                   ).mean()
                     ray_results['loss_hash_decay'] = loss_hash_decay
                 else:
-                    flag_old_dpcpp = True
+                    flag_old_dpcpp = False
                     if flag_old_dpcpp:
                         offsets = mlp.encoder.offsets
                         lst = []
@@ -434,7 +434,8 @@ class MLP(nn.Module):
                                    gridtype='hash',
                                    dpcpp_backend = self.dpcpp_backend,
                                    align_corners=False)
-        self.segment_coo = Segment(dpcpp_backend = self.dpcpp_backend)
+        if self.dpcpp_backend:
+            self.segment_coo = Segment()
         last_dim = self.encoder.output_dim
         if self.scale_featurization:
             last_dim += self.encoder.num_levels
