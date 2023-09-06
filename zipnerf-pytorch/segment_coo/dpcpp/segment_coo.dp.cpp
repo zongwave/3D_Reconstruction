@@ -82,7 +82,6 @@ segment_coo_kernel(const float *src_data,
 
     float val = HAS_VAL ? src_data[row_idx] : (float)1, tmp;
 
-  #pragma unroll
     for (int i = 1; i < SUB_GRP_SIZE; i *= 2) {
       // Parallel reduction inside a single warp.
       tmp = sycl::shift_group_right(item_ct1.get_sub_group(), val, i);
@@ -155,7 +154,6 @@ void segment_coo_broadcast_kernel(
 
     float val = src_data[K * (dim_start * D + row_start) + col_idx];
 
-    #pragma unroll
     for (uint64_t i = 1; i < TB; i++) {
       if (row_start + i >= D)
         break;
