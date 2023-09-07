@@ -96,7 +96,7 @@ def main(unused_argv):
     print("Begin training...")
 
     with logging_redirect_tqdm():
-        tbar = tqdm.tqdm(range(init_step + 1, num_steps + 1),
+        tbar = tqdm.tqdm(range(init_step, num_steps),
                     desc='Training', initial=init_step, total=num_steps)
         tic = time.time()
 
@@ -123,19 +123,20 @@ def main(unused_argv):
 
             num_samples = 32
 
-            estimator.update_esitmator(train_step-1)
-            s_starts, s_ends, weights, t_starts, t_ends, ray_indices = estimator.acc_sampling(rays_o=rays_o,
+            estimator.update_esitmator(train_step)
+
+            s_starts, s_ends, weights, ray_indices, t_starts, t_ends = estimator.acc_sampling(rays_o=rays_o,
                                              rays_d=rays_d,
                                              near_plane=near_plane,
                                              far_plane=far_plane,
                                              num_samples=num_samples)
 
-            _, s_to_t = coord.construct_ray_warps(None,  batch['near'], batch['far'], -1.5)
-            t_dists = s_to_t(s_ends) - s_to_t(s_starts)
+            #_, s_to_t = coord.construct_ray_warps(None,  batch['near'], batch['far'], -1.5)
+            #t_dists = s_to_t(s_ends) - s_to_t(s_starts)
 
-            unique_values = torch.unique(ray_indices)
-            value_counts = torch.bincount(ray_indices)
-            ray_sample_dict = {value.item(): count.item() for value, count in zip(unique_values, value_counts)}
+            #unique_values = torch.unique(ray_indices)
+            #value_counts = torch.bincount(ray_indices)
+            #ray_sample_dict = {value.item(): count.item() for value, count in zip(unique_values, value_counts)}
 
             #print(f"s_starts:{s_starts.shape}, tdist:{tdist.shape}")
 
@@ -146,16 +147,17 @@ def main(unused_argv):
                                        t_ends=t_ends,
                                        ray_indices=ray_indices)
 
+
             # compute loss
             loss = F.smooth_l1_loss(rgb, pixels)
             optimizer.zero_grad()
             grad_scaler.scale(loss).backward()
             optimizer.step()
 
-            if train_step == init_step + 1 or train_step % config.print_every == 0:
+            if train_step % config.print_every == 0:
                 elapsed_time = time.time() - tic
 
-                ray_sample_list.append(ray_sample_dict)
+                #ray_sample_list.append(ray_sample_dict)
 
                 loss = F.mse_loss(rgb, pixels)
                 psnr = -10.0 * torch.log10(loss)
@@ -166,7 +168,7 @@ def main(unused_argv):
             # Test-set evaluation.
             if train_step > 0 and train_step % num_steps == 0:
                 print('Finish training.')
-                torch.save(ray_sample_list, f'{config.exp_path}' + '/ray_sample_' + f'{config.max_steps:d}' + '_' + f'{config.print_every:d}' + '_counts.pt')
+                #torch.save(ray_sample_list, f'{config.exp_path}' + '/ray_sample_' + f'{config.max_steps:d}' + '_' + f'{config.print_every:d}' + '_counts.pt')
 
 
     estimator.radiance_field.eval()

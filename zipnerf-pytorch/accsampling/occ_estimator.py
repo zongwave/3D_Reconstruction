@@ -2,6 +2,7 @@
 """
 from typing import Optional
 import torch
+import torch.nn.functional as F
 
 from nerfacc.estimators.occ_grid import OccGridEstimator
 from nerfacc.grid import ray_aabb_intersect, traverse_grids
@@ -38,7 +39,8 @@ class OccEstimator():
         self.radiance_field = NGPRadianceField(aabb=self.estimator.aabbs[-1], unbounded=unbounded).to(device)
         self.alpha_thre = alpha_thre
         self.cone_angle = cone_angle
-
+        self.optimizer = torch.optim.Adam(self.radiance_field.parameters(), lr=1e-2, eps=1e-15, weight_decay=1e-6)
+        self.grad_scaler = torch.cuda.amp.GradScaler(2**10)
 
     def update_esitmator(self, step):
         """ update occupancy grid """
@@ -100,7 +102,7 @@ class OccEstimator():
                             num_samples,
                             batch_size=rays_o.shape[0])
 
-        return s_starts, s_ends, weights, t_starts, t_ends, ray_indices
+        return s_starts, s_ends, weights, ray_indices, t_starts, t_ends
 
 
     def sample_intervals(self, ray_indices, t_starts, t_ends, weights, num_samples, batch_size):
@@ -232,6 +234,36 @@ class OccEstimator():
         )
 
         return color, opacity, depth, extras
+
+
+
+    def compute_data_loss(
+            self,
+            gt_rgb,
+            rays_o,
+            rays_d,
+            t_starts,
+            t_ends,
+            ray_indices,
+            train_step):
+
+        rgb, _, _, _ = self.acc_rendering(
+                            rays_o=rays_o,
+                            rays_d=rays_d,
+                            t_starts=t_starts,
+                            t_ends=t_ends,
+                            ray_indices=ray_indices)
+
+        # compute loss
+        loss = F.smooth_l1_loss(rgb, gt_rgb)
+        self.optimizer.zero_grad()
+        self.grad_scaler.scale(loss).backward()
+        self.optimizer.step()
+
+        print(f"OccEstimator train step:{train_step}")
+        if train_step % 100 == 0:
+            psnr = -10.0 * torch.log10(loss)
+            print(f"OccEstimator step:{train_step}, psnr:{psnr}")
 
 
 @torch.no_grad()

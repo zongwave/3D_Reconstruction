@@ -221,16 +221,27 @@ class Model(nn.Module):
                 rays_d = batch['directions'].view(-1, 3)
                 near_plane = batch['near'].view(-1)[0].item()
                 far_plane = batch['far'].view(-1)[0].item()
+                gt_rgb = batch['rgb'].view(-1, 3)
 
                 self.estimator.update_esitmator(train_step)
                 #print(f"train_frac: {train_frac}, train_step:{train_step}")
-                train_step += 1
-                s_starts, s_ends, weights, _, _, _ = self.estimator.acc_sampling(
+                s_starts, s_ends, weights, ray_indices, t_starts, t_ends = self.estimator.acc_sampling(
                                                         rays_o=rays_o,
                                                         rays_d=rays_d,
                                                         near_plane=near_plane,
                                                         far_plane=far_plane,
                                                         num_samples=num_samples)
+
+                self.estimator.compute_data_loss(
+                    gt_rgb,
+                    rays_o,
+                    rays_d,
+                    t_starts,
+                    t_ends,
+                    ray_indices,
+                    train_step)
+
+                train_step += 1
 
                 _, s_to_t = coord.construct_ray_warps(self.raydist_fn, batch['near'], batch['far'], self.power_lambda)
 
