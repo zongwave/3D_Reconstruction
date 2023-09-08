@@ -315,18 +315,18 @@ class Model(nn.Module):
                                                   ).mean()
                     ray_results['loss_hash_decay'] = loss_hash_decay
                 else:
-                    flag_old_dpcpp = False
-                    if flag_old_dpcpp:
-                        offsets = mlp.encoder.offsets
-                        lst = []
-                        param_square = param ** 2
+                    # flag_old_dpcpp = False
+                    # if flag_old_dpcpp:
+                    #     offsets = mlp.encoder.offsets
+                    #     lst = []
+                    #     param_square = param ** 2
 
-                        for i in range(offsets.shape[0] - 1):
-                            lst.append(torch.mean(param_square[offsets[i] : offsets[i+1]]))
-                        means = torch.mean(torch.stack(lst))
+                    #     for i in range(offsets.shape[0] - 1):
+                    #         lst.append(torch.mean(param_square[offsets[i] : offsets[i+1]]))
+                    #     means = torch.mean(torch.stack(lst))
                     
-                        ray_results['loss_hash_decay'] = means
-                    else:
+                    #     ray_results['loss_hash_decay'] = means
+                    # else:
 
                         loss_hash_decay = mlp.segment_coo.segment_coo_dpcpp(param ** 2,
                                                       idx,
