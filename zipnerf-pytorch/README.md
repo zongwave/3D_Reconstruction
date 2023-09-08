@@ -61,7 +61,6 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   #### Training & Rendering with DPCPP & CUDA backend
   ```
     cd gridencoder/dpcpp && make
-    cd segment_coo/dpcpp && make
     bash ./run_train.sh dpcpp
     bash ./run_render.sh dpcpp
   ```
@@ -74,7 +73,9 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   #### Training & Rendering with DPCPP on Intel GPUs 
   ```
     cd gridencoder/dpcpp && make DEVICE=INTEL_GPU
+    cd ../..
     cd segment_coo/dpcpp && make DEVICE=INTEL_GPU
+    cd ../..
     bash ./run_train.sh dpcpp
     bash ./run_render.sh dpcpp
   ```
