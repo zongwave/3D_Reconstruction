@@ -55,7 +55,6 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   wget http://storage.googleapis.com/gresearch/refraw360/360_v2.zip
   mkdir 360_v2
   unzip 360_v2.zip -d 360_v2
-  mv 360_v2 data
   rm 360_v2.zip
   ```
 
@@ -74,6 +73,9 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   #### Training & Rendering with DPCPP on Intel GPUs 
   ```
     cd gridencoder/dpcpp && make DEVICE=INTEL_GPU
+    cd ../..
+    cd segment_coo/dpcpp && make DEVICE=INTEL_GPU
+    cd ../..
     bash ./run_train.sh dpcpp
     bash ./run_render.sh dpcpp
   ```

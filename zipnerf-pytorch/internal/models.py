@@ -17,7 +17,8 @@ from tqdm import tqdm
 from gridencoder import GridEncoder
 import time
 from torch_scatter import segment_coo
-
+from segment_coo import Segment
+from timeit import default_timer as timer
 gin.config.external_configurable(math.safe_exp, module='math')
 
 
@@ -314,14 +315,25 @@ class Model(nn.Module):
                                                   ).mean()
                     ray_results['loss_hash_decay'] = loss_hash_decay
                 else:
-                    offsets = mlp.encoder.offsets
-                    lst = []
-                    param_square = param ** 2
+                    # flag_old_dpcpp = False
+                    # if flag_old_dpcpp:
+                    #     offsets = mlp.encoder.offsets
+                    #     lst = []
+                    #     param_square = param ** 2
 
-                    for i in range(offsets.shape[0] - 1):
-                        lst.append(torch.mean(param_square[offsets[i] : offsets[i+1]]))
-                    means = torch.mean(torch.stack(lst))
-                    ray_results['loss_hash_decay'] = means
+                    #     for i in range(offsets.shape[0] - 1):
+                    #         lst.append(torch.mean(param_square[offsets[i] : offsets[i+1]]))
+                    #     means = torch.mean(torch.stack(lst))
+                    
+                    #     ray_results['loss_hash_decay'] = means
+                    # else:
+
+                        loss_hash_decay = mlp.segment_coo.segment_coo_dpcpp(param ** 2,
+                                                      idx,
+                                                      torch.zeros(idx.max() + 1, param.shape[-1], device=param.device),
+                                                      reduce='mean')[0].mean()
+          
+                        ray_results['loss_hash_decay'] = loss_hash_decay
                 ttime=time.time()
                 function_profiling['profile.forward.loss_hash_decay/'+mlpname]=ttime-stime
 
@@ -422,6 +434,8 @@ class MLP(nn.Module):
                                    gridtype='hash',
                                    dpcpp_backend = self.dpcpp_backend,
                                    align_corners=False)
+        if self.dpcpp_backend:
+            self.segment_coo = Segment()
         last_dim = self.encoder.output_dim
         if self.scale_featurization:
             last_dim += self.encoder.num_levels
