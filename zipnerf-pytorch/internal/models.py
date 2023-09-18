@@ -67,8 +67,10 @@ class Model(nn.Module):
                                 dpcpp_backend=self.config.dpcpp_backend)
         if self.config.dpcpp_backend:
             self.generator = self.nerf_mlp.encoder.backend.get_generator()
+            self.gpu_vendor = self.nerf_mlp.encoder.backend.get_gpu_vendor()
         else:
             self.generator = None
+            self.gpu_vendor = None
 
         if self.single_mlp:
             self.prop_mlp = self.nerf_mlp
@@ -210,6 +212,8 @@ class Model(nn.Module):
             # Cast our rays, by turning our distance intervals into Gaussians.
             stime=time.time()
             means, stds = render.cast_rays(
+                self.config.dpcpp_backend,
+                self.gpu_vendor,
                 tdist,
                 batch['origins'],
                 batch['directions'],

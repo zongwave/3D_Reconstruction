@@ -76,6 +76,8 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
     cd ../..
     cd segment_coo/dpcpp && make DEVICE=INTEL_GPU
     cd ../..
+    cd internal/speedup/dpcpp && make DEVICE=INTEL_GPU
+    cd ../../..
     bash ./run_train.sh dpcpp
     bash ./run_render.sh dpcpp
   ```
