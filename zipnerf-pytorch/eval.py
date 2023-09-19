@@ -126,7 +126,7 @@ def main(unused_argv):
         perm = np.random.permutation(num_eval)
         showcase_indices = np.sort(perm[:config.num_showcase_images])
         metrics = []
-        metrics_cc = []
+        # metrics_cc = []
         showcases = []
         render_times = []
         for idx, batch in enumerate(dataloader):
@@ -146,7 +146,7 @@ def main(unused_argv):
             logger.info(f'Rendered in {render_times[-1]:0.3f}s')
 
             cc_start_time = time.time()
-            rendering['rgb_cc'] = cc_fun(rendering['rgb'], batch['rgb'])
+            # rendering['rgb_cc'] = cc_fun(rendering['rgb'], batch['rgb'])
 
             rendering = tree_map(lambda x: x.detach().cpu().numpy() if x is not None else None, rendering)
             batch = tree_map(lambda x: x.detach().cpu().numpy() if x is not None else None, batch)
@@ -159,31 +159,36 @@ def main(unused_argv):
                 showcases.append((showcase_idx, rendering, batch))
             if not config.render_path:
                 rgb = postprocess_fn(rendering['rgb'])
-                rgb_cc = postprocess_fn(rendering['rgb_cc'])
+                # rgb_cc = postprocess_fn(rendering['rgb_cc'])
                 rgb_gt = postprocess_fn(gt_rgb)
 
                 if config.eval_quantize_metrics:
                     # Ensures that the images written to disk reproduce the metrics.
                     rgb = np.round(rgb * 255) / 255
-                    rgb_cc = np.round(rgb_cc * 255) / 255
+                    # rgb_cc = np.round(rgb_cc * 255) / 255
 
                 if config.eval_crop_borders > 0:
                     crop_fn = lambda x, c=config.eval_crop_borders: x[c:-c, c:-c]
                     rgb = crop_fn(rgb)
-                    rgb_cc = crop_fn(rgb_cc)
+                    # rgb_cc = crop_fn(rgb_cc)
                     rgb_gt = crop_fn(rgb_gt)
 
                 metric = metric_harness(rgb, rgb_gt)
                 
                 img1 = torch.from_numpy(rgb).permute(2,0,1)
                 img2 = torch.from_numpy(rgb_gt).permute(2,0,1)
+                
+                if str(accelerator.device) == 'xpu:0':
+                    # print(str(accelerator.device) == 'xpu:0',type(accelerator.device))
+                    img1 = accelerate.utils.send_to_device(img1, 'xpu:0')
+                    img2 = accelerate.utils.send_to_device(img2, 'xpu:0')
                 metric['lpips'] = float(loss_fn_alex(img1*2.0-1.0,img2*2.0-1.0))  # [0,1] -> [-1,1] 
                 
                 
-                metric_cc = metric_harness(rgb_cc, rgb_gt)
+                # metric_cc = metric_harness(rgb_cc, rgb_gt)
 
-                img1 = torch.from_numpy(rgb_cc).permute(2,0,1)
-                metric_cc['lpips'] = float(loss_fn_alex(img1*2.0-1.0,img2*2.0-1.0))  # [0,1] -> [-1,1] 
+                # img1 = torch.from_numpy(rgb_cc).permute(2,0,1)
+                # metric_cc['lpips'] = float(loss_fn_alex(img1*2.0-1.0,img2*2.0-1.0))  # [0,1] -> [-1,1] 
 
                 if config.compute_disp_metrics:
                     for tag in ['mean', 'median']:
@@ -206,14 +211,14 @@ def main(unused_argv):
                     logger.info(f'{m:30s} = {v:.4f}')
 
                 metrics.append(metric)
-                metrics_cc.append(metric_cc)
+                # metrics_cc.append(metric_cc)
 
             if config.eval_save_output and (config.eval_render_interval > 0):
                 if (idx % config.eval_render_interval) == 0:
                     utils.save_img_u8(postprocess_fn(rendering['rgb']),
                                       path_fn(f'color_{idx:03d}.png'))
-                    utils.save_img_u8(postprocess_fn(rendering['rgb_cc']),
-                                      path_fn(f'color_cc_{idx:03d}.png'))
+                    # utils.save_img_u8(postprocess_fn(rendering['rgb_cc']),
+                    #                   path_fn(f'color_cc_{idx:03d}.png'))
 
                     for key in ['distance_mean', 'distance_median']:
                         if key in rendering:
@@ -235,11 +240,11 @@ def main(unused_argv):
                 summary_writer.add_scalar('eval_metrics/' + name, np.mean(scores), step)
                 summary_writer.add_histogram('eval_metrics/' + 'perimage_' + name, scores,
                                              step)
-            for name in metrics_cc[0]:
-                scores = [m[name] for m in metrics_cc]
-                summary_writer.add_scalar('eval_metrics_cc/' + name, np.mean(scores), step)
-                summary_writer.add_histogram('eval_metrics_cc/' + 'perimage_' + name,
-                                             scores, step)
+            # for name in metrics_cc[0]:
+            #     scores = [m[name] for m in metrics_cc]
+            #     summary_writer.add_scalar('eval_metrics_cc/' + name, np.mean(scores), step)
+            #     summary_writer.add_histogram('eval_metrics_cc/' + 'perimage_' + name,
+            #                                  scores, step)
 
             for i, r, b in showcases:
                 if config.vis_decimate > 1:
@@ -281,18 +286,18 @@ def main(unused_argv):
                 for name in metrics[0]:
                     f.write(f'{name}: {results[name]}\n')
                     logger.info(f'{name}: {results[name]}')
-            logger.info(f'metrics_cc:')
-            results_cc = {}
-            for name in metrics_cc[0]:
-                with utils.open_file(path_fn(f'metric_cc_{name}_{step}.txt'), 'w') as f:
-                    ms = [m[name] for m in metrics_cc]
-                    f.write(' '.join([str(m) for m in ms]))
-                    results_cc[name] = ' | '.join(
-                        list(map(str, np.mean(np.array(ms).reshape([-1, num_buckets]), 0).tolist())))
-            with utils.open_file(path_fn(f'metric_cc_avg_{step}.txt'), 'w') as f:
-                for name in metrics[0]:
-                    f.write(f'{name}: {results_cc[name]}\n')
-                    logger.info(f'{name}: {results_cc[name]}')
+            # logger.info(f'metrics_cc:')
+            # results_cc = {}
+            # for name in metrics_cc[0]:
+            #     with utils.open_file(path_fn(f'metric_cc_{name}_{step}.txt'), 'w') as f:
+            #         ms = [m[name] for m in metrics_cc]
+            #         f.write(' '.join([str(m) for m in ms]))
+            #         results_cc[name] = ' | '.join(
+            #             list(map(str, np.mean(np.array(ms).reshape([-1, num_buckets]), 0).tolist())))
+            # with utils.open_file(path_fn(f'metric_cc_avg_{step}.txt'), 'w') as f:
+            #     for name in metrics[0]:
+            #         f.write(f'{name}: {results_cc[name]}\n')
+            #         logger.info(f'{name}: {results_cc[name]}')
             if config.eval_save_ray_data:
                 for i, r, b in showcases:
                     rays = {k: v for k, v in r.items() if 'ray_' in k}
