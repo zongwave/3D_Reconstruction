@@ -16,38 +16,22 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   After the installation is done, make sure it is successfully by running the example provided by
   https://github.com/intel/intel-extension-for-pytorch/tree/release/xpu/1.13.120#inference-on-gpu
   
-  #### Set DPCPP system variables
+  #### Preparing environment
+  ##### for Intel GPUs
   ```
-  source /opt/intel/oneapi/setvars.sh
+  # export DPCPP_HOME=path/to/llvm  # path to the folder for llvm, default value:~
+  bash get_env.sh
   ```
-  
-  #### Build DPC++ toolchain with support for NVIDIA CUDA
+  ##### for Nvidia GPUs
   ```
-  git clone --config core.autocrlf=false https://github.com/intel/llvm -b sycl
-  
-  python $DPCPP_HOME/llvm/buildbot/configure.py --cuda
-  python $DPCPP_HOME/llvm/buildbot/compile.py
-  
-  export PATH=$DPCPP_HOME/llvm/build/bin:$PATH
-  export LD_LIBRARY_PATH=$DPCPP_HOME/llvm/build/lib:$LD_LIBRARY_PATH
+  # export DPCPP_HOME=path/to/llvm  # path to the folder for llvm, default value:~
+  bash get_env.sh dpcpp nv # dpcpp backend
+  bash get_env.sh cuda nv # cuda backend
   ```
 
   ##### Reference of DPCPP support for CUDA
   https://github.com/intel/llvm/blob/sycl/sycl/doc/GetStartedGuide.md#build-dpc-toolchain-with-support-for-nvidia-cuda
 
-
-
-
-  #### Build DPC++ toolchain with support for Intel platforms 
-  ```
-  git clone --config core.autocrlf=false https://github.com/intel/llvm -b sycl
-  
-  python $DPCPP_HOME/llvm/buildbot/configure.py
-  python $DPCPP_HOME/llvm/buildbot/compile.py
-  
-  export PATH=$DPCPP_HOME/llvm/build/bin:$PATH
-  export LD_LIBRARY_PATH=$DPCPP_HOME/llvm/build/lib:$LD_LIBRARY_PATH
-  ```
 
   #### Prepare training image set
   ```
@@ -56,30 +40,6 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   mkdir 360_v2
   unzip 360_v2.zip -d 360_v2
   rm 360_v2.zip
-  ```
-
-  #### Training & Rendering with DPCPP & CUDA backend
-  ```
-    cd gridencoder/dpcpp && make
-    bash ./run_train.sh dpcpp
-    bash ./run_render.sh dpcpp
-  ```
-  ```
-    pip install gridencoder
-    bash ./run_train.sh cuda
-    bash ./run_render.sh cuda
-  ```
-
-  #### Training & Rendering with DPCPP on Intel GPUs 
-  ```
-    cd gridencoder/dpcpp && make DEVICE=INTEL_GPU
-    cd ../..
-    cd segment_coo/dpcpp && make DEVICE=INTEL_GPU
-    cd ../..
-    cd internal/speedup/dpcpp && make DEVICE=INTEL_GPU
-    cd ../../..
-    bash ./run_train.sh dpcpp
-    bash ./run_render.sh dpcpp
   ```
 
 ### Enable pytorch profiler and function profiling
