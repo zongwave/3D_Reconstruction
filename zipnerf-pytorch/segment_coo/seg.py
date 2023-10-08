@@ -20,7 +20,7 @@ def import_segment_coo_backend():
     return backend
 
 class Backend:
-    def __init__(self):
+    def __init__(self): 
         self.funcs = import_segment_coo_backend()
 
         self.gpu_vendor = self.funcs.get_gpu_vendor()

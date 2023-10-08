@@ -13,26 +13,6 @@ cur_path = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(cur_path)
 
 
-def import_gridencoder_backend(dpcpp_backend):
-
-    if dpcpp_backend:
-        try:
-            import dpcpp._gridencoder_dpcpp as backend
-            print("Import DPCPP gridencoder module as backend......")
-        except ImportError:
-            from .backend import _dpcpp_backend as backend
-            print("Import gridencoder DPCPP backend from backend.py ......")
-    else:
-        try:
-            import _gridencoder as backend
-            print("Import CUDA gridencoder module as backend......")
-        except ImportError:
-            from .backend import _cuda_backend as backend
-            print("Import gridencoder CUDA backend from backend.py ......")
-
-    return backend
-
-
 _gridtype_to_id = {
     'hash': 0,
     'tiled': 1,
@@ -42,40 +22,6 @@ _interp_to_id = {
     'linear': 0,
     'smoothstep': 1,
 }
-
-class Backend:
-    def __init__(self, dpcpp_backend):
-        self.funcs = import_gridencoder_backend(dpcpp_backend)
-
-        self.dpcpp_backend = dpcpp_backend
-        if self.dpcpp_backend:
-            self.gpu_vendor = self.funcs.get_gpu_vendor()
-
-            if self.gpu_vendor == 'intel':
-                import intel_extension_for_pytorch
-                self.synchronize = torch.xpu.synchronize
-                torch.set_default_tensor_type ('torch.xpu.FloatTensor')
-            elif self.gpu_vendor == 'nvidia':
-                self.synchronize = torch.cuda.synchronize
-            else:
-                print("Backend: cannot detect the GPU vendor!!!")
-        else:
-            #if dpcpp_backend is false, we'll take it as the backend is cuda
-            self.gpu_vendor = 'nvidia'
-        print(f"identified backend is {self.gpu_vendor} gpu")
-
-    def synchronize(self):
-        if self.dpcpp_backend:
-            self.synchronize()
-
-    def get_gpu_vendor(self):
-        return self.gpu_vendor
-
-    def get_generator(self):
-        if self.gpu_vendor == 'intel':
-            return torch.xpu.Generator()
-
-        return None
 
 
 class _grid_encode(Function):
@@ -182,7 +128,9 @@ class GridEncoder(nn.Module):
         self.init_std = init_std
 
         self.dpcpp_backend = dpcpp_backend
-        self.backend = Backend(dpcpp_backend)
+        
+        from extensions import Backend
+        self.backend = Backend.get_backend()
         self.save_iteration = 0  # Flag to track if the file has been saved
 
         # allocate parameters
