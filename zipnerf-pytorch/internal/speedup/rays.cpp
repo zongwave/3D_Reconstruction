@@ -154,12 +154,14 @@ void cast_rays_dpcpp(const at::Tensor& tdist, const at::Tensor& origins, const a
                      at::Tensor& means, at::Tensor& stds)
 {
     const int dim0 = tdist.size(0);
-    const int dim1 = tdist.size(1);
-    const int dim2 = tdist.size(2);
-    const int dim3 = tdist.size(3);
+    const int last_dim = tdist.size(tdist.dim() - 1);
+    for (int i = 1; i < tdist.dim() - 1; i++)
+    {
+        assert(tdist.size(i) == 1);
+    }
 
     if (tdist.scalar_type() == at::kFloat) {
         sycl_cast_rays<float>(tdist.data_ptr<float>(), origins.data_ptr<float>(), directions.data_ptr<float>(), cam_dirs.data_ptr<float>(), 
-                              radii.data_ptr<float>(), seed1, seed2, seed3, rand, n, m, std_scale, means.data_ptr<float>(), stds.data_ptr<float>(), dim0, dim3 - 1);
+                              radii.data_ptr<float>(), seed1, seed2, seed3, rand, n, m, std_scale, means.data_ptr<float>(), stds.data_ptr<float>(), dim0, last_dim);
     }
 }
