@@ -47,15 +47,15 @@ LDFLAGS += -L$(CONDA_ENV)/lib/python$(PYTHON_VERSION)/site-packages/torch/lib -l
 # Rule to create the build directory if it doesn't exist
 $(shell mkdir -p $(BUILD_DIR))
 
-SOURCES_GRIDENCODER := bindings.cpp rays.cpp gridencoder.dp.cpp #segment_coo.dp.cpp
+SOURCES_DPCPP := bindings.cpp rays.cpp gridencoder.dp.cpp #segment_coo.dp.cpp
 
 # List of object files for gridencoder module
-OBJECTS_GRIDENCODER := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(SOURCES_GRIDENCODER))
+OBJECTS_DPCPP := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(SOURCES_DPCPP))
 
 # Target dynamic library for gridencoder module
-# GRIDENCODER_LIB := _gridencoder_dpcpp.so
-GRIDENCODER_LIB := _dpcpp_backend.so
-TARGET_LIBS = $(GRIDENCODER_LIB)
+# DPCPP_LIB := _gridencoder_dpcpp.so
+DPCPP_LIB := _dpcpp_backend.so
+TARGET_LIBS = $(DPCPP_LIB)
 
 # Rule for creating the build directory
 $(shell mkdir -p $(BUILD_DIR))
@@ -66,12 +66,12 @@ $(BUILD_DIR)/%.o: %.cpp
 
 # Default target
 .PHONY: all
-all: $(GRIDENCODER_LIB)
+all: $(DPCPP_LIB)
 
-$(GRIDENCODER_LIB): $(OBJECTS_GRIDENCODER)
+$(DPCPP_LIB): $(OBJECTS_DPCPP)
 	$(CXX) $(LDFLAGS) -shared $^ -o $@
 
 .PHONY: clean
 clean:
-	rm -rf $(BUILD_DIR) $(GRIDENCODER_LIB)
+	rm -rf $(BUILD_DIR) $(DPCPP_LIB)
 
