@@ -14,12 +14,13 @@ endif
 
 #CXX := icpx -fsycl -v -fsycl-targets=$(SYCLTARGETS)
 CXX := clang++ -fsycl -fsycl-targets=$(SYCLTARGETS) -Xclang -fdenormal-fp-math=ieee
-ifeq ($(DEVICE), INTEL_GPU)
-CXX += -Xs "-device dg2" -v
-endif
 
 LD := ld
 SOURCES := $(wildcard *.cpp)
+
+ifeq ($(DEVICE), INTEL_GPU)
+CXX += -Xs "-device dg2" -v
+endif
 
 # Output directory for .o files and dynamic library
 BUILD_DIR = build
@@ -27,7 +28,7 @@ BUILD_DIR = build
 SOFLAGS = -shared
 
 CONDA_ENV = $(CONDA_PREFIX)
-PYTHON_VERSION = $(shell python -c "import sys; print(sys.version[:3])")
+PYTHON_VERSION = $(shell python -c 'import sys; print(str(sys.version_info[0]) + "." + str(sys.version_info[1]))')
 
 INC_PATH = -I$(CONDA_ENV)/include/python$(PYTHON_VERSION)
 INC_PATH += -I$(CONDA_ENV)/lib/python$(PYTHON_VERSION)/site-packages/torch/include/torch/csrc/api/include
@@ -46,15 +47,15 @@ LDFLAGS += -L$(CONDA_ENV)/lib/python$(PYTHON_VERSION)/site-packages/torch/lib -l
 # Rule to create the build directory if it doesn't exist
 $(shell mkdir -p $(BUILD_DIR))
 
-SOURCES_TEST := bindings_speedup.cpp rays.cpp
+SOURCES_DPCPP := bindings.cpp rays.cpp gridencoder.dp.cpp #segment_coo.dp.cpp
 
-# List of object files for test module
-OBJECTS_TEST := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(SOURCES_TEST))
+# List of object files for gridencoder module
+OBJECTS_DPCPP := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(SOURCES_DPCPP))
 
-# Target dynamic library for test module
-TEST_LIB := _speedup_dpcpp.so
-
-TARGET_LIBS = $(TEST_LIB)
+# Target dynamic library for gridencoder module
+# DPCPP_LIB := _gridencoder_dpcpp.so
+DPCPP_LIB := _dpcpp_backend.so
+TARGET_LIBS = $(DPCPP_LIB)
 
 # Rule for creating the build directory
 $(shell mkdir -p $(BUILD_DIR))
@@ -65,12 +66,12 @@ $(BUILD_DIR)/%.o: %.cpp
 
 # Default target
 .PHONY: all
-all: $(TEST_LIB)
+all: $(DPCPP_LIB)
 
-$(TEST_LIB): $(OBJECTS_TEST)
+$(DPCPP_LIB): $(OBJECTS_DPCPP)
 	$(CXX) $(LDFLAGS) -shared $^ -o $@
 
 .PHONY: clean
 clean:
-	rm -rf $(BUILD_DIR) $(TEST_LIB)
+	rm -rf $(BUILD_DIR) $(DPCPP_LIB)
 

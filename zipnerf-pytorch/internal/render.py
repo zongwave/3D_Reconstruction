@@ -109,7 +109,6 @@ def cast_rays(dpcpp_backend, gpu_vendor, tdist, origins, directions, cam_dirs, r
     stds = None
 
     if dpcpp_backend:
-        import internal.speedup._speedup_dpcpp as _speedup_dpcpp
         import random
 
         MAX_INT = 2 ** 31 - 1 
@@ -130,7 +129,16 @@ def cast_rays(dpcpp_backend, gpu_vendor, tdist, origins, directions, cam_dirs, r
             torch.xpu.synchronize()
         elif gpu_vendor == 'nvidia':
             torch.cuda.synchronize()
-        _speedup_dpcpp.cast_rays_dpcpp(tdist, origins, directions, cam_dirs, radii, seed1, seed2, seed3, True, 7, 3, 0.5, means, stds)
+        
+        
+        from extensions import Backend
+        backend = Backend.get_backend()
+        backend.funcs.cast_rays_dpcpp(tdist, origins, directions, cam_dirs, radii, seed1, seed2, seed3, True, 7, 3, 0.5, means, stds)
+        
+        if gpu_vendor == 'intel':
+            torch.xpu.synchronize()
+        elif gpu_vendor == 'nvidia':
+            torch.cuda.synchronize()
     else:
         t0 = tdist[..., :-1, None]
         t1 = tdist[..., 1:, None]

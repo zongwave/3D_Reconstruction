@@ -17,16 +17,15 @@ This work is based on [multinerf](https://github.com/google-research/multinerf),
   https://github.com/intel/intel-extension-for-pytorch/tree/release/xpu/1.13.120#inference-on-gpu
   
   #### Preparing environment
-  ##### for Intel GPUs
+  ##### for cuda backend
+  ```
+  bash scripts/get_cuda_env.sh
+  ```
+  ##### for dpcpp backend
   ```
   # export DPCPP_HOME=path/to/llvm  # path to the folder for llvm, default value:~
-  bash get_env.sh
-  ```
-  ##### for Nvidia GPUs
-  ```
-  # export DPCPP_HOME=path/to/llvm  # path to the folder for llvm, default value:~
-  bash get_env.sh dpcpp nv # dpcpp backend
-  bash get_env.sh cuda nv # cuda backend
+  bash scripts/get_dpcpp_env.sh intel # for intel's gpu
+  bash scripts/get_dpcpp_env.sh nvidia # for nvidia's gpu
   ```
 
   ##### Reference of DPCPP support for CUDA

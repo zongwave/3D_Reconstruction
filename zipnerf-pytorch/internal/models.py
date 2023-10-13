@@ -60,6 +60,9 @@ class Model(nn.Module):
         set_kwargs(self, kwargs)
         self.config = config
 
+        from extensions import Backend
+        Backend.set_backend('dpcpp' if self.config.dpcpp_backend else 'cuda')
+        
         # Construct MLPs. WARNING: Construction order may matter, if MLP weights are
         # being regularized.
         self.nerf_mlp = NerfMLP(num_glo_features=self.num_glo_features,
@@ -319,18 +322,18 @@ class Model(nn.Module):
                                                   ).mean()
                     ray_results['loss_hash_decay'] = loss_hash_decay
                 else:
-                    # flag_old_dpcpp = False
-                    # if flag_old_dpcpp:
-                    #     offsets = mlp.encoder.offsets
-                    #     lst = []
-                    #     param_square = param ** 2
+                    flag_old_dpcpp = True
+                    if flag_old_dpcpp:
+                        offsets = mlp.encoder.offsets
+                        lst = []
+                        param_square = param ** 2
 
-                    #     for i in range(offsets.shape[0] - 1):
-                    #         lst.append(torch.mean(param_square[offsets[i] : offsets[i+1]]))
-                    #     means = torch.mean(torch.stack(lst))
+                        for i in range(offsets.shape[0] - 1):
+                            lst.append(torch.mean(param_square[offsets[i] : offsets[i+1]]))
+                        means = torch.mean(torch.stack(lst))
                     
-                    #     ray_results['loss_hash_decay'] = means
-                    # else:
+                        ray_results['loss_hash_decay'] = means
+                    else:
 
                         loss_hash_decay = mlp.segment_coo.segment_coo_dpcpp(param ** 2,
                                                       idx,
@@ -438,8 +441,8 @@ class MLP(nn.Module):
                                    gridtype='hash',
                                    dpcpp_backend = self.dpcpp_backend,
                                    align_corners=False)
-        if self.dpcpp_backend:
-            self.segment_coo = Segment()
+        # if self.dpcpp_backend:
+        #     self.segment_coo = Segment()
         last_dim = self.encoder.output_dim
         if self.scale_featurization:
             last_dim += self.encoder.num_levels
