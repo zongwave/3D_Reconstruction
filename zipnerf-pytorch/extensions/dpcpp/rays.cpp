@@ -162,6 +162,6 @@ void cast_rays_dpcpp(const at::Tensor& tdist, const at::Tensor& origins, const a
 
     if (tdist.scalar_type() == at::kFloat) {
         sycl_cast_rays<float>(tdist.data_ptr<float>(), origins.data_ptr<float>(), directions.data_ptr<float>(), cam_dirs.data_ptr<float>(), 
-                              radii.data_ptr<float>(), seed1, seed2, seed3, rand, n, m, std_scale, means.data_ptr<float>(), stds.data_ptr<float>(), dim0, last_dim);
+                              radii.data_ptr<float>(), seed1, seed2, seed3, rand, n, m, std_scale, means.data_ptr<float>(), stds.data_ptr<float>(), dim0, last_dim - 1);
     }
 }
