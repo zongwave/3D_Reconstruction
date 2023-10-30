@@ -251,7 +251,7 @@ def create_optimizer(config: configs.Config, model):
 
     return optimizer, lr_fn_main
 
-def profiling(profiling, total_time, save_path):
+def profiling(profiling, total_time, save_path,stage='training'):
     fig, axs = plt.subplots(2 , 2, figsize=(12, 12))
     axs = axs.flatten()
     
@@ -319,8 +319,8 @@ def profiling(profiling, total_time, save_path):
         # autolabel(axs[3],bar,percent_bottom)
 
     axs[0].set_xlim([-2,4])
-    axs[0].set_title("The proportion of component time consumption during training")
-    axs[1].set_title("The proportion of function time consumption during training")
+    axs[0].set_title(f"The proportion of component time consumption during {stage}")
+    axs[1].set_title(f"The proportion of function time consumption during {stage}")
     axs[2].set_title("The proportion of function time consumption during forward")
     axs[3].set_title("The proportion of function time consumption during forward")
 

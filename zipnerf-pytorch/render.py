@@ -132,7 +132,8 @@ def main(unused_argv):
     # Ensure sufficient zero-padding of image indices in output filenames.
     zpad = max(3, len(str(dataset.size - 1)))
     idx_to_str = lambda idx: str(idx).zfill(zpad)
-
+    profiling = {}
+    total_render_time = 0.
     for idx in range(dataset.size):
         # If current image and next image both already exist, skip ahead.
         idx_str = idx_to_str(idx)
@@ -144,9 +145,11 @@ def main(unused_argv):
         batch = tree_map(lambda x: x.to(accelerator.device) if x is not None else None, batch)
         logger.info(f'Evaluating image {idx + 1}/{dataset.size}')
         eval_start_time = time.time()
-        rendering = models.render_image(model, accelerator,
+        rendering,render_profiling = models.render_image(model, accelerator,
                                         batch, False, 1, config)
-
+        for k, y in render_profiling.items():
+            profiling[k] = y if k not in profiling else profiling[k] + y
+        total_render_time += time.time() - eval_start_time
         logger.info(f'Rendered in {(time.time() - eval_start_time):0.3f}s')
 
         if accelerator.is_main_process:  # Only record via host 0.
@@ -161,6 +164,13 @@ def main(unused_argv):
             utils.save_img_f32(rendering['distance_median'],
                                path_fn(f'distance_median_{idx_str}.tiff'))
             utils.save_img_f32(rendering['acc'], path_fn(f'acc_{idx_str}.tiff'))
+
+    logger.info(f'total time:{total_render_time} s,{int(total_render_time//3600)} h {int(total_render_time%3600//60)} min {total_render_time%60:.2f} s:\n')
+    logger.info(f"Time-consuming ratio of each function during render_image():")
+    for k, v in profiling.items():
+        logger.info(f"{k}: {v/total_render_time*100:.3f}% , {v:.3f} s")
+    
+    train_utils.profiling(profiling, total_render_time, os.path.join(config.render_dir,'profiling_render.png'),stage='rendering')
     num_files = len(glob.glob(path_fn('acc_*.tiff')))
     if accelerator.is_main_process and num_files == dataset.size:
         logger.info(f'All files found, creating videos.')
