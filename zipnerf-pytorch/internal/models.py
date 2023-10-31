@@ -752,7 +752,8 @@ def render_image(model,
     acc: rendered accumulated weights per pixel.
   """
     model.eval()
-
+    profiling = {}
+    stime_before_chunk_rendring = time.time()
     height, width = batch['origins'].shape[:2]
     num_rays = height * width
     batch = {k: v.reshape((num_rays, -1)) for k, v in batch.items() if v is not None}
@@ -762,7 +763,7 @@ def render_image(model,
     idx0s = tqdm(range(0, num_rays, config.render_chunk_size),
                  desc="Rendering chunk", leave=False,
                  disable=not (accelerator.is_main_process and verbose))
-
+    profiling['profile/before_chunk_rendering'] = time.time() - stime_before_chunk_rendring
     for i_chunk, idx0 in enumerate(idx0s):
         chunk_batch = tree_map(lambda r: r[idx0:idx0 + config.render_chunk_size], batch)
         actual_chunk_size = chunk_batch['origins'].shape[0]
@@ -778,17 +779,21 @@ def render_image(model,
         chunk_batch = tree_map(lambda r: r[start:stop], chunk_batch)
 
         with accelerator.autocast():
-            chunk_renderings, ray_history, _ = model(rand,
+            stime_forward = time.time()
+            chunk_renderings, ray_history, function_profiling = model(rand,
                                                   chunk_batch,
                                                   train_frac=train_frac,
                                                   compute_extras=True,
                                                   zero_glo=True)
-
+            profiling['profile/forward'] = profiling.get('profile/forward',0.) + time.time() - stime_forward
+        stime_after_chunk_rendring = time.time()
         gather = lambda v: accelerator.gather(v.contiguous())[:-padding] \
             if padding > 0 else accelerator.gather(v.contiguous())
         # Unshard the renderings.
         chunk_renderings = tree_map(gather, chunk_renderings)
-
+        for k, y in function_profiling.items():
+            profiling[k] = y if k not in profiling else profiling[k] + y
+        # print(function_profiling)
         # Gather the final pass for 2D buffers and all passes for ray bundles.
         chunk_rendering = chunk_renderings[-1]
         for k in chunk_renderings[0]:
@@ -799,7 +804,7 @@ def render_image(model,
             chunk_rendering['weights'] = gather(ray_history[-1]['weights'])
             chunk_rendering['coord'] = gather(ray_history[-1]['coord'])
         chunks.append(chunk_rendering)
-
+    
     # Concatenate all chunks within each leaf of a single pytree.
     rendering = {}
     for k in chunks[0].keys():
@@ -825,5 +830,6 @@ def render_image(model,
         ray_idx = ray_idx[:config.vis_num_rays]
         for k in keys:
             rendering[k] = [r[ray_idx] for r in rendering[k]]
+    profiling['profile/after_chunk_rendering'] = time.time() - stime_after_chunk_rendring
     model.train()
-    return rendering
+    return rendering, profiling
