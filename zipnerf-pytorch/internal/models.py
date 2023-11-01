@@ -315,14 +315,7 @@ class Model(nn.Module):
                                                   ).mean()
                     ray_results['loss_hash_decay'] = loss_hash_decay
                 else:
-                    offsets = mlp.encoder.offsets
-                    lst = []
-                    param_square = param ** 2
-
-                    for i in range(offsets.shape[0] - 1):
-                        lst.append(torch.mean(param_square[offsets[i] : offsets[i+1]]))
-                    means = torch.mean(torch.stack(lst))
-                    ray_results['loss_hash_decay'] = means
+                    ray_results['loss_hash_decay'] = (param ** 2).mean()
 
                 ttime=time.time()
                 function_profiling['profile.forward.loss_hash_decay/'+mlpname]=ttime-stime
