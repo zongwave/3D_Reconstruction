@@ -91,7 +91,7 @@ def cylinder_to_gaussian(d, t0, t1, radius, diag):
     return lift_gaussian(d, t_mean, t_var, r_var, diag)
 
 
-def cast_rays(dpcpp_backend, gpu_vendor, tdist, origins, directions, cam_dirs, radii, rand=True, n=7, m=3, std_scale=0.5, **kwargs):
+def cast_rays(tdist, origins, directions, cam_dirs, radii, rand=True, n=7, m=3, std_scale=0.5, **kwargs):
     """Cast rays (cone- or cylinder-shaped) and featurize sections of it.
 
   Args:
@@ -108,7 +108,10 @@ def cast_rays(dpcpp_backend, gpu_vendor, tdist, origins, directions, cam_dirs, r
     means = None
     stds = None
 
-    if dpcpp_backend:
+    # TODO: check whether import in this function will affect the performance
+    from extensions import Backend
+
+    if Backend.get_name() == 'dpcpp':
         import random
 
         MAX_INT = 2 ** 31 - 1 
@@ -125,20 +128,10 @@ def cast_rays(dpcpp_backend, gpu_vendor, tdist, origins, directions, cam_dirs, r
         l.append(3)
         means = torch.full(l, torch.inf, device = device)
 
-        if gpu_vendor == 'intel':
-            torch.xpu.synchronize()
-        elif gpu_vendor == 'nvidia':
-            torch.cuda.synchronize()
-        
-        
-        from extensions import Backend
         backend = Backend.get_backend()
+        backend.synchronize()
         backend.funcs.cast_rays_dpcpp(tdist, origins, directions, cam_dirs, radii, seed1, seed2, seed3, True, 7, 3, 0.5, means, stds)
-        
-        if gpu_vendor == 'intel':
-            torch.xpu.synchronize()
-        elif gpu_vendor == 'nvidia':
-            torch.cuda.synchronize()
+        backend.synchronize()
     else:
         t0 = tdist[..., :-1, None]
         t1 = tdist[..., 1:, None]
