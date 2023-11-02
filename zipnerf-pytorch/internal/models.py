@@ -16,11 +16,13 @@ from torch.utils._pytree import tree_map
 from tqdm import tqdm
 from gridencoder import GridEncoder
 import time
-from torch_scatter import segment_coo
-from segment_coo import Segment
 from timeit import default_timer as timer
 gin.config.external_configurable(math.safe_exp, module='math')
 
+try:
+    from torch_scatter import segment_coo
+except:
+    pass
 
 def set_kwargs(self, kwargs):
     for k, v in kwargs.items():
@@ -53,7 +55,6 @@ class Model(nn.Module):
     power_lambda: float = -1.5
     std_scale: float = 0.5
     prop_desired_grid_size = [512, 2048]
-    dpcpp_backend: bool = False
 
     def __init__(self, config=None, **kwargs):
         super().__init__()
@@ -62,27 +63,21 @@ class Model(nn.Module):
 
         from extensions import Backend
         Backend.set_backend('dpcpp' if self.config.dpcpp_backend else 'cuda')
+        self.backend = Backend.get_backend()
+        self.generator = self.backend.get_generator()
         
         # Construct MLPs. WARNING: Construction order may matter, if MLP weights are
         # being regularized.
         self.nerf_mlp = NerfMLP(num_glo_features=self.num_glo_features,
-                                num_glo_embeddings=self.num_glo_embeddings,
-                                dpcpp_backend=self.config.dpcpp_backend)
-        if self.config.dpcpp_backend:
-            self.generator = self.nerf_mlp.encoder.backend.get_generator()
-            self.gpu_vendor = self.nerf_mlp.encoder.backend.get_gpu_vendor()
-        else:
-            self.generator = None
-            self.gpu_vendor = None
-
+                                num_glo_embeddings=self.num_glo_embeddings)
+        
         if self.single_mlp:
             self.prop_mlp = self.nerf_mlp
         elif not self.distinct_prop:
-            self.prop_mlp = PropMLP(dpcpp_backend=self.config.dpcpp_backend)
+            self.prop_mlp = PropMLP()
         else:
             for i in range(self.num_levels - 1):
-                self.register_module(f'prop_mlp_{i}', PropMLP(grid_disired_resolution=self.prop_desired_grid_size[i],
-                                                              dpcpp_backend=self.config.dpcpp_backend))
+                self.register_module(f'prop_mlp_{i}', PropMLP(grid_disired_resolution=self.prop_desired_grid_size[i]))
         if self.num_glo_features > 0 and not config.zero_glo:
             # Construct/grab GLO vectors for the cameras of each input ray.
             self.glo_vecs = nn.Embedding(self.num_glo_embeddings, self.num_glo_features)
@@ -215,8 +210,6 @@ class Model(nn.Module):
             # Cast our rays, by turning our distance intervals into Gaussians.
             stime=time.time()
             means, stds = render.cast_rays(
-                self.config.dpcpp_backend,
-                self.gpu_vendor,
                 tdist,
                 batch['origins'],
                 batch['directions'],
@@ -322,25 +315,8 @@ class Model(nn.Module):
                                                   ).mean()
                     ray_results['loss_hash_decay'] = loss_hash_decay
                 else:
-                    flag_old_dpcpp = True
-                    if flag_old_dpcpp:
-                        offsets = mlp.encoder.offsets
-                        lst = []
-                        param_square = param ** 2
+                    ray_results['loss_hash_decay'] = (param ** 2).mean()
 
-                        for i in range(offsets.shape[0] - 1):
-                            lst.append(torch.mean(param_square[offsets[i] : offsets[i+1]]))
-                        means = torch.mean(torch.stack(lst))
-                    
-                        ray_results['loss_hash_decay'] = means
-                    else:
-
-                        loss_hash_decay = mlp.segment_coo.segment_coo_dpcpp(param ** 2,
-                                                      idx,
-                                                      torch.zeros(idx.max() + 1, param.shape[-1], device=param.device),
-                                                      reduce='mean')[0].mean()
-          
-                        ray_results['loss_hash_decay'] = loss_hash_decay
                 ttime=time.time()
                 function_profiling['profile.forward.loss_hash_decay/'+mlpname]=ttime-stime
 
@@ -408,7 +384,6 @@ class MLP(nn.Module):
     grid_log2_hashmap_size: int = 21
     net_width_glo: int = 128  # The width of the second part of MLP.
     net_depth_glo: int = 2  # The width of the second part of MLP.
-    dpcpp_backend: bool = False
 
     def __init__(self, **kwargs):
         super().__init__()
@@ -439,10 +414,7 @@ class MLP(nn.Module):
                                    desired_resolution=self.grid_disired_resolution,
                                    log2_hashmap_size=self.grid_log2_hashmap_size,
                                    gridtype='hash',
-                                   dpcpp_backend = self.dpcpp_backend,
                                    align_corners=False)
-        # if self.dpcpp_backend:
-        #     self.segment_coo = Segment()
         last_dim = self.encoder.output_dim
         if self.scale_featurization:
             last_dim += self.encoder.num_levels

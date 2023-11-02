@@ -24,8 +24,6 @@ class BaseBackend(metaclass=abc.ABCMeta):
     def __init__(self):
         backend_name = self._get_backend_name()
         self.funcs = Funcs(self._get_funcs(backend_name)) 
-        # for func in self.funcs:
-        #     self.__dict__[func.__name__] = func
 
         self.device = None
 
@@ -42,71 +40,67 @@ class BaseBackend(metaclass=abc.ABCMeta):
         funcs = []
         for name,func in getmembers(backend_name):
             if not (str(name).startswith('__') and str(name).endswith('__')):
-                # print(name,func)
                 funcs.append(func)
         return funcs
     
     # @abc.abstractmethod 
     # def compile(self):
-    #     """auto compile"""
+    #     # TODO:auto compile
     #     pass
 
     def get_generator(self):
         return self.device.get_generator()
 
-    
+
 class DPCPPBackend(BaseBackend):
     def __init__(self):
         super().__init__()
 
         self.gpu_vendor = self.funcs.get_gpu_vendor()
         self.device=DeviceFactory.create_device(self.gpu_vendor)
-                
-   
+
+
     def _get_backend_name(self):  
-        # TODO: auto compile
-        # TODO: read function names from a file? or read from .so module automaticlly
         try:
             backend_name = __import__('extensions.dpcpp._dpcpp_backend',fromlist=['extensions.dpcpp'])
-        except ImportError:
+        except ImportError:  
+            # TODO: auto compile
             # self.compile()
             backend_name = __import__('extensions.dpcpp._dpcpp_backend',fromlist=['extensions.dpcpp'])
         return backend_name
-        
+
     def synchronize(self):
         self.device.synchronize()
 
     def get_gpu_vendor(self):
         return self.gpu_vendor
 
-    
 
 class CUDABackend(BaseBackend):
     def __init__(self):
         super().__init__()
         self.gpu_vendor = 'nvidia'
         self.device = DeviceFactory.create_device(self.gpu_vendor)
-                
-    
-    def _get_backend_name(self):  # to be simplify
-        funcs = []
+
+    def _get_backend_name(self):
         try:
             backend_name = __import__('_cuda_backend')
         except ImportError:
+            # TODO: auto compile
             # self.compile()
             backend_name = __import__('_cuda_backend')
-           
+
         return backend_name
-    
+
     def synchronize(self):
         self.device.synchronize()
-    
+
 
 class BaseDevice(metaclass=abc.ABCMeta):    
     @abc.abstractmethod 
     def synchronize(self):
         pass
-    
+
     @abc.abstractmethod 
     def get_generator(self):
         pass
@@ -117,18 +111,19 @@ class IntelDevice(BaseDevice):
         import intel_extension_for_pytorch
         self.synchronize = torch.xpu.synchronize
         torch.set_default_tensor_type ('torch.xpu.FloatTensor')
-        
+
     def synchronize(self):
         self.synchronize()
-    
+
     def get_generator(self):
         return torch.xpu.Generator()
+
 
 class NvidiaDevice(BaseDevice):
 
     def synchronize(self):
         torch.cuda.synchronize() 
-    
+
     def get_generator(self):
         return None
 
@@ -148,7 +143,8 @@ class Backend:
     """
     # lazy singleton & only create a instance of a specific backend class when it is used
     backend_name2class = {'dpcpp':DPCPPBackend,'cuda':CUDABackend}
-    backend=None  # maintain only
+    backend=None
+    name=None
     single_lock = RLock()
 
     @classmethod
@@ -158,10 +154,10 @@ class Backend:
                 raise Exception('Backend cannot be set repeatedly')
 
             if backend_name not in cls.backend_name2class.keys():
-                # print(f"Unsupported backend type:{backend_name}. Currently [{cls.backend_name2class.keys()}] is supported.")
                 raise Exception(str(f"Unsupported backend type:{backend_name}. Currently [{cls.backend_name2class.keys()}] is supported."))
             cls.backend=cls.backend_name2class[backend_name]()
-        
+            cls.name = backend_name
+
 
     @classmethod
     def get_backend(cls):
@@ -169,4 +165,8 @@ class Backend:
             raise Exception('Please specify backend by set_backend() function before using it.')
         return cls.backend
 
-
+    @classmethod
+    def get_name(cls):
+        if cls.backend is None:
+            raise Exception('Please specify backend by set_backend() function before using it.')
+        return cls.name

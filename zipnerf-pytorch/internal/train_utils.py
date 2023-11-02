@@ -13,7 +13,6 @@ from internal import stepfun
 from internal import utils
 import numpy as np
 from torch.utils._pytree import tree_map, tree_flatten
-from torch_scatter import segment_coo
 from collections import defaultdict
 import matplotlib.pyplot as plt
 

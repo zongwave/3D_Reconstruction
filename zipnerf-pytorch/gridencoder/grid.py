@@ -103,7 +103,7 @@ class GridEncoder(nn.Module):
     def __init__(self, input_dim=3, num_levels=16, level_dim=2,
                  per_level_scale=2, base_resolution=16,
                  log2_hashmap_size=19, desired_resolution=None,
-                 gridtype='hash', dpcpp_backend = False, align_corners=False,
+                 gridtype='hash', align_corners=False,
                  interpolation='linear', init_std=1e-4):
         super().__init__()
 
@@ -126,8 +126,6 @@ class GridEncoder(nn.Module):
         self.interp_id = _interp_to_id[interpolation] # "linear" or "smoothstep"
         self.align_corners = align_corners
         self.init_std = init_std
-
-        self.dpcpp_backend = dpcpp_backend
         
         from extensions import Backend
         self.backend = Backend.get_backend()
@@ -169,7 +167,7 @@ class GridEncoder(nn.Module):
 
 
     def __repr__(self):
-        return f"GridEncoder: input_dim={self.input_dim} num_levels={self.num_levels} level_dim={self.level_dim} resolution={self.base_resolution} -> {int(round(self.base_resolution * self.per_level_scale ** (self.num_levels - 1)))} per_level_scale={self.per_level_scale:.4f} params={tuple(self.embeddings.shape)} gridtype={self.gridtype} align_corners={self.align_corners} interpolation={self.interpolation} dpcpp_backend={self.dpcpp_backend} embeddings grad={self.embeddings.grad} embeddings={self.embeddings}"
+        return f"GridEncoder: input_dim={self.input_dim} num_levels={self.num_levels} level_dim={self.level_dim} resolution={self.base_resolution} -> {int(round(self.base_resolution * self.per_level_scale ** (self.num_levels - 1)))} per_level_scale={self.per_level_scale:.4f} params={tuple(self.embeddings.shape)} gridtype={self.gridtype} align_corners={self.align_corners} interpolation={self.interpolation}  embeddings grad={self.embeddings.grad} embeddings={self.embeddings}"
     
     def forward(self, inputs, bound=1):
         # inputs: [..., input_dim], normalized real world positions in [-bound, bound]
