@@ -136,9 +136,13 @@ def main(unused_argv):
                 logger.info(f'Skipping image {idx + 1}/{dataset.size}')
                 continue
             logger.info(f'Evaluating image {idx + 1}/{dataset.size}')
-            rendering = models.render_image(model, accelerator,
-                                            batch, False, 1, config)
-
+            if config.enable_function_profiling:
+                rendering, _ = models.render_image(model, accelerator,
+                                                batch, False, 1, config)
+            else:
+                rendering = models.render_image(model, accelerator,
+                                                batch, False, 1, config)
+                
             if not accelerator.is_main_process:  # Only record via host 0.
                 continue
 
