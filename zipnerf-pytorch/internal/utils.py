@@ -12,6 +12,8 @@ import random
 from internal import vis
 from matplotlib import cm
 
+import time
+from extensions import Backend
 
 class Timing:
     """
@@ -34,6 +36,30 @@ class Timing:
         self.end.record()
         torch.cuda.synchronize()
         print(self.name, "elapsed", self.start.elapsed_time(self.end), "ms")
+
+
+class Timer:
+    """
+    Timing environment
+    usage:
+    with Timer("message"):
+        your commands here
+    will print runtime in seconds
+    """
+
+    def __init__(self, name):
+        self.name = name
+        self.start = 0
+        self.elapsed = 0
+        self.backend = Backend.get_backend()
+
+    def __enter__(self):
+        self.start = time.time()
+
+    def __exit__(self, type, value, traceback):
+        self.backend.synchronize()
+        self.elapsed = time.time() - self.start
+        #print(self.name, "elapsed", self.elapsed, "m")
 
 
 def handle_exception(exc_type, exc_value, exc_traceback):

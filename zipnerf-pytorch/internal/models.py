@@ -15,8 +15,7 @@ import torch.nn.functional as F
 from torch.utils._pytree import tree_map
 from tqdm import tqdm
 from gridencoder import GridEncoder
-import time
-from timeit import default_timer as timer
+
 gin.config.external_configurable(math.safe_exp, module='math')
 
 try:
@@ -189,16 +188,17 @@ class Model(nn.Module):
                 torch.full_like(sdist[..., :-1], -torch.inf))
 
             # Draw sampled intervals from each ray's current weights.
-            stime=time.time()
-            sdist = stepfun.sample_intervals(
-                rand,
-                sdist,
-                logits_resample,
-                num_samples,
-                single_jitter=self.single_jitter,
-                domain=(init_s_near, init_s_far))
-            ttime=time.time()
-            function_profiling['profile.forward.sample_intervals/'+mlpname]=ttime-stime
+            profiler = utils.Timer("profile.forward.sample_intervals/")
+            with profiler:
+                sdist = stepfun.sample_intervals(
+                    rand,
+                    sdist,
+                    logits_resample,
+                    num_samples,
+                    single_jitter=self.single_jitter,
+                    domain=(init_s_near, init_s_far))
+            function_profiling[profiler.name+mlpname]=profiler.elapsed
+
             # Optimization will usually go nonlinear if you propagate gradients
             # through sampling.
             if self.stop_level_grad:
@@ -208,45 +208,47 @@ class Model(nn.Module):
             tdist = s_to_t(sdist)
 
             # Cast our rays, by turning our distance intervals into Gaussians.
-            stime=time.time()
-            means, stds = render.cast_rays(
-                tdist,
-                batch['origins'],
-                batch['directions'],
-                batch['cam_dirs'],
-                batch['radii'],
-                rand,
-                std_scale=self.std_scale)
-            ttime=time.time()
-            function_profiling['profile.forward.cast_rays/'+mlpname]=ttime-stime
+            profiler = utils.Timer("profile.forward.cast_rays/")
+            with profiler:
+                means, stds = render.cast_rays(
+                    tdist,
+                    batch['origins'],
+                    batch['directions'],
+                    batch['cam_dirs'],
+                    batch['radii'],
+                    rand,
+                    std_scale=self.std_scale)
+            function_profiling[profiler.name+mlpname]=profiler.elapsed
+
 
             # Push our Gaussians through one of our two MLPs.
             mlp = (self.get_submodule(
                 f'prop_mlp_{i_level}') if self.distinct_prop else self.prop_mlp) if is_prop else self.nerf_mlp
-            stime=time.time()
-            ray_results,mlp_function_profiling = mlp(
-                rand,
-                means, stds,
-                viewdirs=batch['viewdirs'] if self.use_viewdirs else None,
-                imageplane=batch.get('imageplane'),
-                glo_vec=None if is_prop else glo_vec,
-                exposure=batch.get('exposure_values'),
-            )
-            ttime=time.time()
-            function_profiling['profile.forward.mlpforward/'+mlpname]=ttime-stime
+            profiler = utils.Timer("profile.forward.mlpforward/")
+            with profiler:
+                ray_results,mlp_function_profiling = mlp(
+                    rand,
+                    means, stds,
+                    viewdirs=batch['viewdirs'] if self.use_viewdirs else None,
+                    imageplane=batch.get('imageplane'),
+                    glo_vec=None if is_prop else glo_vec,
+                    exposure=batch.get('exposure_values'),
+                )
+            function_profiling[profiler.name+mlpname]=profiler.elapsed
+
             if self.config.enable_function_profiling:
                 for k,v in mlp_function_profiling.items():
                     function_profiling['profile.forward.mlpforward.'+k+'/'+mlpname+'.forward']=v
             # Get the weights used by volumetric rendering (and our other losses).
-            stime=time.time()
-            weights = render.compute_alpha_weights(
-                ray_results['density'],
-                tdist,
-                batch['directions'],
-                opaque_background=self.opaque_background,
-            )[0]
-            ttime=time.time()
-            function_profiling['profile.forward.compute_alpha_weights/'+mlpname]=ttime-stime
+            profiler = utils.Timer("profile.forward.compute_alpha_weights/")
+            with profiler:
+                weights = render.compute_alpha_weights(
+                    ray_results['density'],
+                    tdist,
+                    batch['directions'],
+                    opaque_background=self.opaque_background,
+                )[0]
+            function_profiling[profiler.name+mlpname]=profiler.elapsed
 
             # Define or sample the background color for each ray.
             if self.bg_intensity_range[0] == self.bg_intensity_range[1]:
@@ -275,21 +277,21 @@ class Model(nn.Module):
                     ray_results['rgb'] *= scaling[..., None, :]
 
             # Render each ray.
-            stime=time.time()
-            rendering = render.volumetric_rendering(
-                ray_results['rgb'],
-                weights,
-                tdist,
-                bg_rgbs,
-                batch['far'],
-                compute_extras,
-                extras={
-                    k: v
-                    for k, v in ray_results.items()
-                    if k.startswith('normals') or k in ['roughness']
-                })
-            ttime=time.time()
-            function_profiling['profile.forward.volumetric_rendering/'+mlpname]=ttime-stime
+            profiler = utils.Timer("profile.forward.volumetric_rendering/")
+            with profiler:
+                rendering = render.volumetric_rendering(
+                    ray_results['rgb'],
+                    weights,
+                    tdist,
+                    bg_rgbs,
+                    batch['far'],
+                    compute_extras,
+                    extras={
+                        k: v
+                        for k, v in ray_results.items()
+                        if k.startswith('normals') or k in ['roughness']
+                    })
+            function_profiling[profiler.name+mlpname]=profiler.elapsed
 
             if compute_extras:
                 # Collect some rays to visualize directly. By naming these quantities
@@ -306,27 +308,27 @@ class Model(nn.Module):
                 # Compute the hash decay loss for this level.
                 idx = mlp.encoder.idx
                 param = mlp.encoder.embeddings
-                stime=time.time()
-                if not self.config.dpcpp_backend:
-                    loss_hash_decay = segment_coo(param ** 2,
-                                                  idx,
-                                                  torch.zeros(idx.max() + 1, param.shape[-1], device=param.device),
-                                                  reduce='mean'
-                                                  ).mean()
-                    ray_results['loss_hash_decay'] = loss_hash_decay
-                else:
-                    ray_results['loss_hash_decay'] = (param ** 2).mean()
-
-                ttime=time.time()
-                function_profiling['profile.forward.loss_hash_decay/'+mlpname]=ttime-stime
+                profiler = utils.Timer("profile.forward.loss_hash_decay/")
+                with profiler:
+                    if not self.config.dpcpp_backend:
+                        loss_hash_decay = segment_coo(param ** 2,
+                                                      idx,
+                                                      torch.zeros(idx.max() + 1, param.shape[-1], device=param.device),
+                                                      reduce='mean'
+                                                      ).mean()
+                        ray_results['loss_hash_decay'] = loss_hash_decay
+                    else:
+                        ray_results['loss_hash_decay'] = (param ** 2).mean()
+                function_profiling[profiler.name+mlpname]=profiler.elapsed
 
             renderings.append(rendering)
-            stime = time.time()
-            ray_results['sdist'] = sdist.clone()
-            ray_results['weights'] = weights.clone()
-            ray_history.append(ray_results)
-            ttime = time.time()
-            function_profiling['profile.forward.res_clone/'+mlpname]=ttime-stime
+            profiler = utils.Timer("profile.forward.res_clone/")
+            with profiler:
+                ray_results['sdist'] = sdist.clone()
+                ray_results['weights'] = weights.clone()
+                ray_history.append(ray_results)
+            function_profiling[profiler.name+mlpname]=profiler.elapsed
+
             if self.config.enable_function_profiling:
                 for k, y in function_profiling.items():
                     profiling[k] = y if k not in profiling else profiling[k] + y
@@ -470,42 +472,46 @@ class MLP(nn.Module):
         # Encode input positions
         function_profiling = {}
         if self.warp_fn is not None and not no_warp:
-            stime = time.time()
-            means, stds = coord.track_linearize(self.warp_fn, means, stds)
-            ttime=time.time()
-            function_profiling['predict_density.track_linearize']=ttime-stime
+            profiler = utils.Timer("predict_density.track_linearize")
+            with profiler:
+                means, stds = coord.track_linearize(self.warp_fn, means, stds)
+            function_profiling[profiler.name]=profiler.elapsed
 
             # contract [-2, 2] to [-1, 1]
             bound = 2
             means = means / bound
             stds = stds / bound
-        stime = time.time()
-        features = self.encoder(means, bound=1).unflatten(-1, (self.encoder.num_levels, -1))
-        ttime=time.time()
-        function_profiling['predict_density.encoder']=ttime-stime
-        stime = time.time()
-        weights = torch.erf(1 / torch.sqrt(8 * stds[..., None] ** 2 * self.encoder.grid_sizes ** 2))
-        features = (features * weights[..., None]).mean(dim=-3).flatten(-2, -1)
-        ttime=time.time()
-        function_profiling['predict_density.get_weighted_feature']=ttime-stime
-        
+
+        profiler = utils.Timer("predict_density.encoder")
+        with profiler:
+            features = self.encoder(means, bound=1).unflatten(-1, (self.encoder.num_levels, -1))
+        function_profiling[profiler.name]=profiler.elapsed
+
+        profiler = utils.Timer("predict_density.get_weighted_feature")
+        with profiler:
+            weights = torch.erf(1 / torch.sqrt(8 * stds[..., None] ** 2 * self.encoder.grid_sizes ** 2))
+            features = (features * weights[..., None]).mean(dim=-3).flatten(-2, -1)
+        function_profiling[profiler.name]=profiler.elapsed
+
         if self.scale_featurization:
-            stime = time.time()
-            with torch.no_grad():
-                vl2mean = segment_coo((self.encoder.embeddings ** 2).sum(-1),
-                                      self.encoder.idx,
-                                      torch.zeros(self.grid_num_levels, device=weights.device),
-                                      self.grid_num_levels,
-                                      reduce='mean'
-                                      )
-            featurized_w = (2 * weights.mean(dim=-2) - 1) * (self.encoder.init_std ** 2 + vl2mean).sqrt()
-            features = torch.cat([features, featurized_w], dim=-1)
-            ttime = time.time()
-            function_profiling['predict_density.scale_featurization']=ttime-stime
-        stime = time.time()
-        x = self.density_layer(features)
-        ttime = time.time()
-        function_profiling['predict_density.density_layer']=ttime-stime
+            profiler = utils.Timer("predict_density.scale_featurization")
+            with profiler:
+                with torch.no_grad():
+                    vl2mean = segment_coo((self.encoder.embeddings ** 2).sum(-1),
+                                          self.encoder.idx,
+                                          torch.zeros(self.grid_num_levels, device=weights.device),
+                                          self.grid_num_levels,
+                                          reduce='mean'
+                                          )
+                featurized_w = (2 * weights.mean(dim=-2) - 1) * (self.encoder.init_std ** 2 + vl2mean).sqrt()
+                features = torch.cat([features, featurized_w], dim=-1)
+            function_profiling[profiler.name]=profiler.elapsed
+
+        profiler = utils.Timer("predict_density.density_layer")
+        with profiler:
+            x = self.density_layer(features)
+        function_profiling[profiler.name]=profiler.elapsed
+
         raw_density = x[..., 0]  # Hardcoded to a single channel.
         # Add noise to regularize the density predictions if needed.
         if rand and (self.density_noise > 0):
@@ -544,140 +550,143 @@ class MLP(nn.Module):
       normals_pred: [..., 3], or None.
       roughness: [..., 1], or None.
     """
-        get_density_stime = time.time()
-        if self.disable_density_normals:
-            raw_density, x, means_contract, function_profiling = self.predict_density(means, stds, rand=rand, no_warp=no_warp)
-            raw_grad_density = None
-            normals = None
-        else:
-            with torch.enable_grad():
-                means.requires_grad_(True)
+
+        profiler = utils.Timer("get_density")
+        with profiler:
+            if self.disable_density_normals:
                 raw_density, x, means_contract, function_profiling = self.predict_density(means, stds, rand=rand, no_warp=no_warp)
-                d_output = torch.ones_like(raw_density, requires_grad=False, device=raw_density.device)
-                raw_grad_density = torch.autograd.grad(
-                    outputs=raw_density,
-                    inputs=means,
-                    grad_outputs=d_output,
-                    create_graph=True,
-                    retain_graph=True,
-                    only_inputs=True)[0]
-            raw_grad_density = raw_grad_density.mean(-2)
-            # Compute normal vectors as negative normalized density gradient.
-            # We normalize the gradient of raw (pre-activation) density because
-            # it's the same as post-activation density, but is more numerically stable
-            # when the activation function has a steep or flat gradient.
-            normals = -ref_utils.l2_normalize(raw_grad_density)
+                raw_grad_density = None
+                normals = None
+            else:
+                with torch.enable_grad():
+                    means.requires_grad_(True)
+                    raw_density, x, means_contract, function_profiling = self.predict_density(means, stds, rand=rand, no_warp=no_warp)
+                    d_output = torch.ones_like(raw_density, requires_grad=False, device=raw_density.device)
+                    raw_grad_density = torch.autograd.grad(
+                        outputs=raw_density,
+                        inputs=means,
+                        grad_outputs=d_output,
+                        create_graph=True,
+                        retain_graph=True,
+                        only_inputs=True)[0]
+                raw_grad_density = raw_grad_density.mean(-2)
+                # Compute normal vectors as negative normalized density gradient.
+                # We normalize the gradient of raw (pre-activation) density because
+                # it's the same as post-activation density, but is more numerically stable
+                # when the activation function has a steep or flat gradient.
+                normals = -ref_utils.l2_normalize(raw_grad_density)
 
-        if self.enable_pred_normals:
-            grad_pred = self.normal_layer(x)
+            if self.enable_pred_normals:
+                grad_pred = self.normal_layer(x)
 
-            # Normalize negative predicted gradients to get predicted normal vectors.
-            normals_pred = -ref_utils.l2_normalize(grad_pred)
-            normals_to_use = normals_pred
-        else:
-            grad_pred = None
-            normals_pred = None
-            normals_to_use = normals
+                # Normalize negative predicted gradients to get predicted normal vectors.
+                normals_pred = -ref_utils.l2_normalize(grad_pred)
+                normals_to_use = normals_pred
+            else:
+                grad_pred = None
+                normals_pred = None
+                normals_to_use = normals
 
-        # Apply bias and activation to raw density
-        density = F.softplus(raw_density + self.density_bias)
-        get_density_ttime = time.time()
-        function_profiling['get_density']=get_density_ttime-get_density_stime
-        get_rgb_stime = time.time()
-        roughness = None
-        if self.disable_rgb:
-            rgb = torch.zeros(density.shape + (3,), device=density.device)
-        else:
-            if viewdirs is not None:
-                # Predict diffuse color.
-                if self.use_diffuse_color:
-                    raw_rgb_diffuse = self.diffuse_layer(x)
+            # Apply bias and activation to raw density
+            density = F.softplus(raw_density + self.density_bias)
+        function_profiling[profiler.name]=profiler.elapsed
 
-                if self.use_specular_tint:
-                    tint = torch.sigmoid(self.specular_layer(x))
+        profiler = utils.Timer("get_rgb")
+        with profiler:
+            roughness = None
+            if self.disable_rgb:
+                rgb = torch.zeros(density.shape + (3,), device=density.device)
+            else:
+                if viewdirs is not None:
+                    # Predict diffuse color.
+                    if self.use_diffuse_color:
+                        raw_rgb_diffuse = self.diffuse_layer(x)
 
-                if self.enable_pred_roughness:
-                    raw_roughness = self.roughness_layer(x)
-                    roughness = (F.softplus(raw_roughness + self.roughness_bias))
+                    if self.use_specular_tint:
+                        tint = torch.sigmoid(self.specular_layer(x))
 
-                # Output of the first part of MLP.
-                if self.bottleneck_width > 0:
-                    bottleneck = x
-                    # Add bottleneck noise.
-                    if rand and (self.bottleneck_noise > 0):
-                        bottleneck += self.bottleneck_noise * torch.randn_like(bottleneck)
+                    if self.enable_pred_roughness:
+                        raw_roughness = self.roughness_layer(x)
+                        roughness = (F.softplus(raw_roughness + self.roughness_bias))
 
-                    # Append GLO vector if used.
-                    if glo_vec is not None:
-                        for i in range(self.net_depth_glo):
-                            glo_vec = self.get_submodule(f"lin_glo_{i}")(glo_vec)
-                            if i != self.net_depth_glo - 1:
-                                glo_vec = F.relu(glo_vec)
-                        glo_vec = torch.broadcast_to(glo_vec[..., None, :],
+                    # Output of the first part of MLP.
+                    if self.bottleneck_width > 0:
+                        bottleneck = x
+                        # Add bottleneck noise.
+                        if rand and (self.bottleneck_noise > 0):
+                            bottleneck += self.bottleneck_noise * torch.randn_like(bottleneck)
+
+                        # Append GLO vector if used.
+                        if glo_vec is not None:
+                            for i in range(self.net_depth_glo):
+                                glo_vec = self.get_submodule(f"lin_glo_{i}")(glo_vec)
+                                if i != self.net_depth_glo - 1:
+                                    glo_vec = F.relu(glo_vec)
+                            glo_vec = torch.broadcast_to(glo_vec[..., None, :],
                                                      bottleneck.shape[:-1] + glo_vec.shape[-1:])
-                        scale, shift = glo_vec.chunk(2, dim=-1)
-                        bottleneck = bottleneck * torch.exp(scale) + shift
+                            scale, shift = glo_vec.chunk(2, dim=-1)
+                            bottleneck = bottleneck * torch.exp(scale) + shift
 
-                    x = [bottleneck]
-                else:
-                    x = []
+                        x = [bottleneck]
+                    else:
+                        x = []
 
-                # Encode view (or reflection) directions.
-                if self.use_reflections:
-                    # Compute reflection directions. Note that we flip viewdirs before
-                    # reflecting, because they point from the camera to the point,
-                    # whereas ref_utils.reflect() assumes they point toward the camera.
-                    # Returned refdirs then point from the point to the environment.
-                    refdirs = ref_utils.reflect(-viewdirs[..., None, :], normals_to_use)
-                    # Encode reflection directions.
-                    dir_enc = self.dir_enc_fn(refdirs, roughness)
-                else:
-                    # Encode view directions.
-                    dir_enc = self.dir_enc_fn(viewdirs, roughness)
-                    dir_enc = torch.broadcast_to(
-                        dir_enc[..., None, :],
-                        bottleneck.shape[:-1] + (dir_enc.shape[-1],))
+                    # Encode view (or reflection) directions.
+                    if self.use_reflections:
+                        # Compute reflection directions. Note that we flip viewdirs before
+                        # reflecting, because they point from the camera to the point,
+                        # whereas ref_utils.reflect() assumes they point toward the camera.
+                        # Returned refdirs then point from the point to the environment.
+                        refdirs = ref_utils.reflect(-viewdirs[..., None, :], normals_to_use)
+                        # Encode reflection directions.
+                        dir_enc = self.dir_enc_fn(refdirs, roughness)
+                    else:
+                        # Encode view directions.
+                        dir_enc = self.dir_enc_fn(viewdirs, roughness)
+                        dir_enc = torch.broadcast_to(
+                            dir_enc[..., None, :],
+                            bottleneck.shape[:-1] + (dir_enc.shape[-1],))
 
-                # Append view (or reflection) direction encoding to bottleneck vector.
-                x.append(dir_enc)
+                    # Append view (or reflection) direction encoding to bottleneck vector.
+                    x.append(dir_enc)
 
-                # Append dot product between normal vectors and view directions.
-                if self.use_n_dot_v:
-                    dotprod = torch.sum(
-                        normals_to_use * viewdirs[..., None, :], dim=-1, keepdim=True)
-                    x.append(dotprod)
+                    # Append dot product between normal vectors and view directions.
+                    if self.use_n_dot_v:
+                        dotprod = torch.sum(
+                            normals_to_use * viewdirs[..., None, :], dim=-1, keepdim=True)
+                        x.append(dotprod)
 
-                # Concatenate bottleneck, directional encoding, and GLO.
-                x = torch.cat(x, dim=-1)
-                # Output of the second part of MLP.
-                inputs = x
-                for i in range(self.net_depth_viewdirs):
-                    x = self.get_submodule(f"lin_second_stage_{i}")(x)
-                    x = F.relu(x)
-                    if i == self.skip_layer_dir:
-                        x = torch.cat([x, inputs], dim=-1)
-            # If using diffuse/specular colors, then `rgb` is treated as linear
-            # specular color. Otherwise it's treated as the color itself.
-            rgb = torch.sigmoid(self.rgb_premultiplier *
-                                self.rgb_layer(x) +
-                                self.rgb_bias)
+                    # Concatenate bottleneck, directional encoding, and GLO.
+                    x = torch.cat(x, dim=-1)
+                    # Output of the second part of MLP.
+                    inputs = x
+                    for i in range(self.net_depth_viewdirs):
+                        x = self.get_submodule(f"lin_second_stage_{i}")(x)
+                        x = F.relu(x)
+                        if i == self.skip_layer_dir:
+                            x = torch.cat([x, inputs], dim=-1)
+                # If using diffuse/specular colors, then `rgb` is treated as linear
+                # specular color. Otherwise it's treated as the color itself.
+                rgb = torch.sigmoid(self.rgb_premultiplier *
+                                    self.rgb_layer(x) +
+                                    self.rgb_bias)
 
-            if self.use_diffuse_color:
-                # Initialize linear diffuse color around 0.25, so that the combined
-                # linear color is initialized around 0.5.
-                diffuse_linear = torch.sigmoid(raw_rgb_diffuse - np.log(3.0))
-                if self.use_specular_tint:
-                    specular_linear = tint * rgb
-                else:
-                    specular_linear = 0.5 * rgb
+                if self.use_diffuse_color:
+                    # Initialize linear diffuse color around 0.25, so that the combined
+                    # linear color is initialized around 0.5.
+                    diffuse_linear = torch.sigmoid(raw_rgb_diffuse - np.log(3.0))
+                    if self.use_specular_tint:
+                        specular_linear = tint * rgb
+                    else:
+                        specular_linear = 0.5 * rgb
 
-                # Combine specular and diffuse components and tone map to sRGB.
-                rgb = torch.clip(image.linear_to_srgb(specular_linear + diffuse_linear), 0.0, 1.0)
+                    # Combine specular and diffuse components and tone map to sRGB.
+                    rgb = torch.clip(image.linear_to_srgb(specular_linear + diffuse_linear), 0.0, 1.0)
 
-            # Apply padding, mapping color to [-rgb_padding, 1+rgb_padding].
-            rgb = rgb * (1 + 2 * self.rgb_padding) - self.rgb_padding
-        get_rgb_ttime = time.time()
-        function_profiling['get_rgb']=get_rgb_ttime-get_rgb_stime
+                # Apply padding, mapping color to [-rgb_padding, 1+rgb_padding].
+                rgb = rgb * (1 + 2 * self.rgb_padding) - self.rgb_padding
+        function_profiling[profiler.name]=profiler.elapsed
+
         return dict(
             coord=means_contract,
             density=density,
@@ -726,18 +735,21 @@ def render_image(model,
     model.eval()
     if config.enable_function_profiling:
         profiling = {}
-        stime_before_chunk_rendring = time.time()
-    height, width = batch['origins'].shape[:2]
-    num_rays = height * width
-    batch = {k: v.reshape((num_rays, -1)) for k, v in batch.items() if v is not None}
 
-    global_rank = accelerator.process_index
-    chunks = []
-    idx0s = tqdm(range(0, num_rays, config.render_chunk_size),
-                 desc="Rendering chunk", leave=False,
-                 disable=not (accelerator.is_main_process and verbose))
+    profiler = utils.Timer("profile/before_chunk_rendering")
+    with profiler:
+        height, width = batch['origins'].shape[:2]
+        num_rays = height * width
+        batch = {k: v.reshape((num_rays, -1)) for k, v in batch.items() if v is not None}
+
+        global_rank = accelerator.process_index
+        chunks = []
+        idx0s = tqdm(range(0, num_rays, config.render_chunk_size),
+                     desc="Rendering chunk", leave=False,
+                     disable=not (accelerator.is_main_process and verbose))
     if config.enable_function_profiling:
-        profiling['profile/before_chunk_rendering'] = time.time() - stime_before_chunk_rendring
+        profiling[profiler.name] = profiler.elapsed
+
     for i_chunk, idx0 in enumerate(idx0s):
         chunk_batch = tree_map(lambda r: r[idx0:idx0 + config.render_chunk_size], batch)
         actual_chunk_size = chunk_batch['origins'].shape[0]
@@ -753,15 +765,17 @@ def render_image(model,
         chunk_batch = tree_map(lambda r: r[start:stop], chunk_batch)
 
         with accelerator.autocast():
-            stime_forward = time.time()
-            chunk_renderings, ray_history, function_profiling = model(rand,
-                                                  chunk_batch,
-                                                  train_frac=train_frac,
-                                                  compute_extras=True,
-                                                  zero_glo=True)
+            profiler = utils.Timer("profile/forward")
+            with profiler:
+                chunk_renderings, ray_history, function_profiling = model(rand,
+                                                      chunk_batch,
+                                                      train_frac=train_frac,
+                                                      #compute_extras = (config.compute_disp_metrics or config.compute_normal_metrics),
+                                                      compute_extras=True,
+                                                      zero_glo=True)
             if config.enable_function_profiling:
-                profiling['profile/forward'] = profiling.get('profile/forward',0.) + time.time() - stime_forward
-        stime_after_chunk_rendring = time.time()
+                profiling[profiler.name] = profiling.get(profiler.name,0.) + profiler.elapsed
+
         gather = lambda v: accelerator.gather(v.contiguous())[:-padding] \
             if padding > 0 else accelerator.gather(v.contiguous())
         # Unshard the renderings.
@@ -806,8 +820,6 @@ def render_image(model,
         ray_idx = ray_idx[:config.vis_num_rays]
         for k in keys:
             rendering[k] = [r[ray_idx] for r in rendering[k]]
-    if config.enable_function_profiling:
-        profiling['profile/after_chunk_rendering'] = time.time() - stime_after_chunk_rendring
     model.train()
     if config.enable_function_profiling:
         return rendering, profiling
