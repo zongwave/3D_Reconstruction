@@ -146,19 +146,19 @@ def main(unused_argv):
         logger.info(f'Evaluating image {idx + 1}/{dataset.size}')
         eval_start_time = time.time()
         if config.enable_function_profiling:
-            rendering,render_profiling = models.render_image(model, accelerator,
+            rendering, render_profiling = models.render_image(model, accelerator,
                                             batch, False, 1, config)
         else:
             rendering = models.render_image(model, accelerator,
                                             batch, False, 1, config)
+
         render_time = time.time() - eval_start_time
         total_render_time += render_time
         logger.info(f'Rendered in {(render_time):0.3f}s')
-        
+
         if config.enable_function_profiling:
             for k, y in render_profiling.items():
                 profiling[k] = y if k not in profiling else profiling[k] + y
-        
 
         if accelerator.is_main_process:  # Only record via host 0.
             rendering['rgb'] = postprocess_fn(rendering['rgb'])
@@ -175,10 +175,13 @@ def main(unused_argv):
 
     logger.info(f'total time:{total_render_time} s,{int(total_render_time//3600)} h {int(total_render_time%3600//60)} min {total_render_time%60:.2f} s:\n')
     logger.info(f"Time-consuming ratio of each function during render_image():")
+
+    profiling_mlpkey = ["profile/forward", "profile.forward.mlpforward/propmlp0", "profile.forward.mlpforward/propmlp1", "profile.forward.mlpforward/mlp"]
     sum=0.
     for k, v in profiling.items():
-        sum+=v
-        logger.info(f"{k}: {v/total_render_time*100:.3f}% , {v:.3f} s")
+        if k not in profiling_mlpkey:
+            sum+=v
+            logger.info(f"{k}: {v/total_render_time*100:.3f}% , {v:.3f} s")
     logger.info(f'profiling time sum={sum}')
     train_utils.profiling(profiling, total_render_time, os.path.join(config.render_dir,'profiling_render.png'),stage='rendering')
     num_files = len(glob.glob(path_fn('acc_*.tiff')))
