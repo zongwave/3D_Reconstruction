@@ -187,6 +187,11 @@ class Model(nn.Module):
                 anneal * torch.log(weights + self.resample_padding),
                 torch.full_like(sdist[..., :-1], -torch.inf))
 
+            profiler = utils.Timer("profile.forward.before_sample_intervals/")
+            with profiler:
+                pass
+            function_profiling[profiler.name+mlpname]=profiler.elapsed
+
             # Draw sampled intervals from each ray's current weights.
             profiler = utils.Timer("profile.forward.sample_intervals/")
             with profiler:
@@ -310,15 +315,24 @@ class Model(nn.Module):
                 param = mlp.encoder.embeddings
                 profiler = utils.Timer("profile.forward.loss_hash_decay/")
                 with profiler:
-                    if not self.config.dpcpp_backend:
+                    if self.config.dpcpp_backend:
+                        #offsets = mlp.encoder.offsets
+                        #lst = []
+                        #param_square = param ** 2
+
+                        #for i in range(offsets.shape[0] - 1):
+                        #    lst.append(torch.mean(param_square[offsets[i] : offsets[i+1]]))
+                        #means = torch.mean(torch.stack(lst))
+                        #ray_results['loss_hash_decay'] = means
+                        ray_results['loss_hash_decay'] = (param ** 2).mean()
+                    else:
                         loss_hash_decay = segment_coo(param ** 2,
                                                       idx,
                                                       torch.zeros(idx.max() + 1, param.shape[-1], device=param.device),
                                                       reduce='mean'
                                                       ).mean()
                         ray_results['loss_hash_decay'] = loss_hash_decay
-                    else:
-                        ray_results['loss_hash_decay'] = (param ** 2).mean()
+
                 function_profiling[profiler.name+mlpname]=profiler.elapsed
 
             renderings.append(rendering)
@@ -770,8 +784,8 @@ def render_image(model,
                 chunk_renderings, ray_history, function_profiling = model(rand,
                                                       chunk_batch,
                                                       train_frac=train_frac,
-                                                      #compute_extras = (config.compute_disp_metrics or config.compute_normal_metrics),
-                                                      compute_extras=True,
+                                                      compute_extras = (config.compute_disp_metrics or config.compute_normal_metrics),
+                                                      #compute_extras=True,
                                                       zero_glo=True)
             if config.enable_function_profiling:
                 profiling[profiler.name] = profiling.get(profiler.name,0.) + profiler.elapsed

@@ -462,7 +462,7 @@ def main(unused_argv):
             for k, v in profiling.items():
                 logger.info(f"{k}: {v/total_time*100:.3f}% , {v:.3f} s")
             logger.info('Ensured that"config.max_steps" can be divisible by "config.print_every" to get an accurate time percent, because the total training time is updated at print step')
-            train_utils.profiling(profiling, total_time, os.path.join(config.exp_path,'profiling.png'))
+            train_utils.profiling(profiling, total_time, os.path.join(config.exp_path,'profiling_train.png'))
 
 
 if __name__ == '__main__':
