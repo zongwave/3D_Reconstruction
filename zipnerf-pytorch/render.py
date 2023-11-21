@@ -37,14 +37,20 @@ def create_videos(config, base_dir, out_dir, out_name, num_frames):
     utils.makedirs(base_dir)
 
     # Load one example frame to get image shape and depth range.
-    depth_file = os.path.join(out_dir, f'distance_mean_{idx_to_str(0)}.tiff')
-    depth_frame = utils.load_img(depth_file)
-    shape = depth_frame.shape
-    p = config.render_dist_percentile
-    distance_limits = np.percentile(depth_frame.flatten(), [p, 100 - p])
-    # lo, hi = [config.render_dist_curve_fn(x) for x in distance_limits]
-    depth_curve_fn = lambda x: -np.log(x + np.finfo(np.float32).eps)
-    lo, hi = distance_limits
+    if config.compute_disp_metrics or config.compute_normal_metrics:
+        depth_file = os.path.join(out_dir, f'distance_mean_{idx_to_str(0)}.tiff')
+        depth_frame = utils.load_img(depth_file)
+        shape = depth_frame.shape
+        p = config.render_dist_percentile
+        distance_limits = np.percentile(depth_frame.flatten(), [p, 100 - p])
+        # lo, hi = [config.render_dist_curve_fn(x) for x in distance_limits]
+        depth_curve_fn = lambda x: -np.log(x + np.finfo(np.float32).eps)
+        lo, hi = distance_limits
+    else:
+        image_file = os.path.join(out_dir, f'color_{idx_to_str(0)}.png')
+        image_frame = utils.load_img(image_file)
+        shape = image_frame.shape
+
     print(f'Video shape is {shape[:2]}')
 
     for k in ['color', 'normals', 'acc', 'distance_mean', 'distance_median']:
@@ -167,24 +173,29 @@ def main(unused_argv):
             if 'normals' in rendering:
                 utils.save_img_u8(rendering['normals'] / 2. + 0.5,
                                   path_fn(f'normals_{idx_str}.png'))
-            utils.save_img_f32(rendering['distance_mean'],
-                               path_fn(f'distance_mean_{idx_str}.tiff'))
-            utils.save_img_f32(rendering['distance_median'],
-                               path_fn(f'distance_median_{idx_str}.tiff'))
-            utils.save_img_f32(rendering['acc'], path_fn(f'acc_{idx_str}.tiff'))
+            if config.compute_disp_metrics or config.compute_normal_metrics:
+                utils.save_img_f32(rendering['distance_mean'],
+                                   path_fn(f'distance_mean_{idx_str}.tiff'))
+                utils.save_img_f32(rendering['distance_median'],
+                                   path_fn(f'distance_median_{idx_str}.tiff'))
+                utils.save_img_f32(rendering['acc'], path_fn(f'acc_{idx_str}.tiff'))
 
     logger.info(f'total time:{total_render_time} s,{int(total_render_time//3600)} h {int(total_render_time%3600//60)} min {total_render_time%60:.2f} s:\n')
     logger.info(f"Time-consuming ratio of each function during render_image():")
 
-    profiling_mlpkey = ["profile/forward", "profile.forward.mlpforward/propmlp0", "profile.forward.mlpforward/propmlp1", "profile.forward.mlpforward/mlp"]
-    sum=0.
-    for k, v in profiling.items():
-        if k not in profiling_mlpkey:
-            sum+=v
-            logger.info(f"{k}: {v/total_render_time*100:.3f}% , {v:.3f} s")
-    logger.info(f'profiling time sum={sum}')
+    profiling_mlpkey = ["profile/forward", "profile.forward.mlpforward/propmlp0", "profile.forward.mlpforward/propmlp1",
+                        "profile.forward.mlpforward/mlp", "profile.forward.mlpforward.get_density"]
+    profiling_filtered = {k: v for k, v in profiling.items() if all(key not in k for key in profiling_mlpkey)}
+
+    render_time=0.
+    for k, v in profiling_filtered.items():
+        render_time+=v
+        logger.info(f"{k}: {v/total_render_time*100:.3f}% , {v:.3f} s")
+    logger.info(f'profiling time sum={render_time}')
     train_utils.profiling(profiling, total_render_time, os.path.join(config.render_dir,'profiling_render.png'),stage='rendering')
-    num_files = len(glob.glob(path_fn('acc_*.tiff')))
+    #num_files = len(glob.glob(path_fn('acc_*.tiff')))
+    num_files = len(glob.glob(path_fn('color_*.png')))
+
     if accelerator.is_main_process and num_files == dataset.size:
         logger.info(f'All files found, creating videos.')
         create_videos(config, config.render_dir, out_dir, out_name, dataset.size)
