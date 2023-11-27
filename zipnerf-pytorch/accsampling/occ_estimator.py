@@ -7,7 +7,7 @@ import torch.nn.functional as F
 from nerfacc.estimators.occ_grid import OccGridEstimator
 from nerfacc.grid import ray_aabb_intersect, traverse_grids
 from nerfacc.volrend import (
-    accumulate_along_rays_,
+    accumulate_along_rays,
     render_weight_from_density,
     rendering,
 )
@@ -387,19 +387,19 @@ def render_image_with_occgrid(
                 t_ends[vis_mask],
             )
 
-        accumulate_along_rays_(
+        accumulate_along_rays(
             weights,
             values=rgbs,
             ray_indices=ray_indices,
             outputs=rgb,
         )
-        accumulate_along_rays_(
+        accumulate_along_rays(
             weights,
             values=None,
             ray_indices=ray_indices,
             outputs=opacity,
         )
-        accumulate_along_rays_(
+        accumulate_along_rays(
             weights,
             values=(t_starts + t_ends)[..., None] / 2.0,
             ray_indices=ray_indices,

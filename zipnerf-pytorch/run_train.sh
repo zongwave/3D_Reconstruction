@@ -9,14 +9,14 @@ cleanup() {
 
 trap cleanup INT
 
-SCENE=garden
+SCENE=bicycle
 if [ "x$2" != "x" ]; then
     SCENE=$2
 fi
 DATA_ROOT=data/360_v2
 DATA_DIR="$DATA_ROOT"/"$SCENE"
 
-BACKEND=dpcpp
+BACKEND=cuda
 if [ "x$1" != "x" ]; then
     BACKEND=$1
 fi
