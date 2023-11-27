@@ -187,22 +187,38 @@ class Model(nn.Module):
                 anneal * torch.log(weights + self.resample_padding),
                 torch.full_like(sdist[..., :-1], -torch.inf))
 
-            profiler = utils.Timer("profile.forward.before_sample_intervals/")
-            with profiler:
-                pass
-            function_profiling[profiler.name+mlpname]=profiler.elapsed
+            if self.config.nerfacc_sampling:
+                profiler = utils.Timer("profile.forward.before_nerfacc_importance_sampling/")
+                with profiler:
+                    pass
+                function_profiling[profiler.name+mlpname]=profiler.elapsed
 
-            # Draw sampled intervals from each ray's current weights.
-            profiler = utils.Timer("profile.forward.sample_intervals/")
-            with profiler:
-                sdist = stepfun.sample_intervals(
-                    rand,
-                    sdist,
-                    logits_resample,
-                    num_samples,
-                    single_jitter=self.single_jitter,
-                    domain=(init_s_near, init_s_far))
-            function_profiling[profiler.name+mlpname]=profiler.elapsed
+                profiler = utils.Timer("profile.forward.nerfacc_importance_sampling/")
+                with profiler:
+                    sdist = self.backend.funcs.sample_intervals(
+                        sdist.contiguous(),
+                        stepfun.integrate_weights(torch.softmax(logits_resample, dim=-1)).contiguous(),
+                        num_samples,
+                        self.training,
+                        False)
+                function_profiling[profiler.name+mlpname]=profiler.elapsed
+            else:
+                profiler = utils.Timer("profile.forward.before_sample_intervals/")
+                with profiler:
+                   pass
+                function_profiling[profiler.name+mlpname]=profiler.elapsed
+
+                # Draw sampled intervals from each ray's current weights.
+                profiler = utils.Timer("profile.forward.sample_intervals/")
+                with profiler:
+                    sdist = stepfun.sample_intervals(
+                        rand,
+                        sdist,
+                        logits_resample,
+                        num_samples,
+                        single_jitter=self.single_jitter,
+                        domain=(init_s_near, init_s_far))
+                function_profiling[profiler.name+mlpname]=profiler.elapsed
 
             # Optimization will usually go nonlinear if you propagate gradients
             # through sampling.
