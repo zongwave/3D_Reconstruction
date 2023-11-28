@@ -1,7 +1,7 @@
-from internal import math
 import numpy as np
 import torch
 
+from internal import math
 
 def searchsorted(a, v):
     """Find indices where v should be inserted into a to maintain order.
