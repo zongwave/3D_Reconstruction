@@ -4,6 +4,6 @@
 #include <stdint.h>
 #include <torch/torch.h>
 
-at::Tensor sample_intervals(at::Tensor t, const at::Tensor cdfs, const int64_t num_samples, const bool single_jitter=false, const bool is_training=false);
+at::Tensor sample_intervals(const bool rand, const at::Tensor sdist, const at::Tensor cdfs, const int64_t num_samples, const bool single_jitter=false);
 
 #endif
