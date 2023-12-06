@@ -195,12 +195,21 @@ class Model(nn.Module):
 
                 profiler = utils.Timer("profile.forward.nerfacc_importance_sampling/")
                 with profiler:
+                    sizes = list(sdist.size())
+                    sizes[-1] = num_samples
+                    samples = torch.empty(sizes, device=sdist.device)
+                    sizes[-1] = num_samples + 1
+                    intervals = torch.empty(sizes, device=sdist.device)
+
                     sdist = self.backend.funcs.sample_intervals(
                         rand,
                         sdist.contiguous(),
                         stepfun.integrate_weights(torch.softmax(logits_resample, dim=-1)).contiguous(),
                         num_samples,
-                        self.single_jitter)
+                        self.single_jitter,
+                        intervals,
+                        samples
+                    )
                 function_profiling[profiler.name+mlpname]=profiler.elapsed
             else:
                 profiler = utils.Timer("profile.forward.before_sample_intervals/")

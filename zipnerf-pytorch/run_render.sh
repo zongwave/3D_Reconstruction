@@ -2,7 +2,7 @@
 
 BACKEND=dpcpp
 SCENE=garden
-NERFACC_SAMPLE=False
+NERFACC_SAMPLE=True
 
 if [ "x$1" != "x" ]; then
     BACKEND=$1
@@ -24,6 +24,7 @@ if [ "$BACKEND" == "dpcpp" ]; then
       --gin_bindings="Config.data_dir = '${DATA_DIR}'" \
       --gin_bindings="Config.exp_name = '${EXPERIMENT}'" \
       --gin_bindings="Config.dpcpp_backend = True" \
+      --gin_bindings="Config.nerfacc_sampling = ${NERFACC_SAMPLE}" \
       --gin_bindings="Config.render_path = True" \
       --gin_bindings="Config.render_path_frames = 50" \
       --gin_bindings="Config.render_video_fps = 30" \

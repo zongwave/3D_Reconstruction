@@ -1,5 +1,5 @@
-#ifndef _MATRIX_MULTIPLICATION_H_ENCODE_H
-#define _MATRIX_MULTIPLICATION_H_ENCODE_H
+#ifndef _CAST_RAY_H
+#define _CAST_RAY_H
 
 #include <stdint.h>
 #include <torch/torch.h>

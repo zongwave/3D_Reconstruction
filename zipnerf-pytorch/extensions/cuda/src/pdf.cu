@@ -21,6 +21,8 @@
 #define DEVICE_GUARD(_ten) \
     const at::cuda::OptionalCUDAGuard device_guard(device_of(_ten));
 
+__device__ const float eps = 1e-8;
+
 template <typename scalar_t>
 inline __device__ __host__ scalar_t ceil_div(scalar_t a, scalar_t b)
 {
@@ -29,7 +31,7 @@ inline __device__ __host__ scalar_t ceil_div(scalar_t a, scalar_t b)
 
 
 struct RaySegments {
-    RaySegments(torch::Tensor& t) :
+    RaySegments(const at::Tensor& t) :
         vals(t.defined() ? t.data_ptr<float>() : nullptr),
         n_edges(t.defined() ? t.numel() : 0),
         n_edges_per_ray(t.defined() ? t.size(-1) : 0)
@@ -87,15 +89,14 @@ __device__ int64_t upper_bound(const scalar_t *data_ss, int64_t start, int64_t e
 
 
 __global__ void sample_intervals_kernel(
-    bool rand,
-    // cdfs
-    RaySegments ray_segments,
+    const bool rand,
+    const RaySegments ray_segments,
     const float *cdfs,
-    // jittering
-    bool stratified,
+    const bool single_jitter,
+    const bool deterministic_center,
     at::PhiloxCudaState philox_args,
-    // outputs
-    RaySegments samples)
+    RaySegments samples
+    )
 {
     // parallelize over outputs
     for (int64_t tid = blockIdx.x * blockDim.x + threadIdx.x; tid < samples.n_edges; tid += blockDim.x * gridDim.x)
@@ -107,18 +108,24 @@ __global__ void sample_intervals_kernel(
         int64_t base = ray_id * ray_segments.n_edges_per_ray;
         int64_t last = base + ray_segments.n_edges_per_ray - 1;
 
-        float u_floor = cdfs[base];
-        float u_ceil = cdfs[last];
-
-        float u_step = (u_ceil - u_floor) / n_samples;
+        float u = 0.0f;
         float bias = 0.5f;
-        if (rand && stratified) {
-          auto seeds = at::cuda::philox::unpack(philox_args);
-          curandStatePhilox4_32_10_t state;
-          curand_init(std::get<0>(seeds), ray_id, std::get<1>(seeds), &state);
-          bias = curand_uniform(&state);
+
+        if (rand) {
+            auto seeds = at::cuda::philox::unpack(philox_args);
+            curandStatePhilox4_32_10_t state;
+            curand_init(std::get<0>(seeds), ray_id, std::get<1>(seeds), &state);
+            bias = curand_uniform(&state);
+
+            float u_max = eps + (1.0 - eps) / n_samples;
+            float max_jitter = (1.0 - u_max) / (n_samples - 1) - 1e-8;
+            u = (1.0 - u_max) * sid / (n_samples - 1) + bias * max_jitter;
+        } else {
+            float pad = 1.0 / (2 * n_samples);
+            float start = deterministic_center ? pad : 0.0;
+            float end = deterministic_center ? 1.0 - pad : 1.0;
+            u = start + (end - start) * sid / (n_samples - 1);
         }
-        float u = u_floor + (sid + bias) * u_step;
 
         // searchsorted with "right" option:
         // i.e. cdfs[p - 1] <= u < cdfs[p]
@@ -143,10 +150,10 @@ __global__ void sample_intervals_kernel(
 }
 
 __global__ void compute_intervels_kernel(
-    RaySegments ray_segments,
+    const RaySegments ray_segments,
     RaySegments samples,
-    // outputs
-    RaySegments intervals)
+    RaySegments intervals
+    )
 {
     // parallelize over samples
     for (int64_t tid = blockIdx.x * blockDim.x + threadIdx.x; tid < samples.n_edges; tid += blockDim.x * gridDim.x)
@@ -186,20 +193,21 @@ __global__ void compute_intervels_kernel(
 
 
 std::vector<torch::Tensor> kernel_sample_intervals(
-    bool rand,
-    torch::Tensor sdist,       // [..., n_edges_per_ray] or flattend
-    torch::Tensor cdfs,                 // [..., n_edges_per_ray] or flattend 
-    int64_t num_samples,       
-    bool stratified)  
+    const bool rand,
+    const torch::Tensor sdist,  // [..., n_edges_per_ray]
+    const torch::Tensor cdfs,   // [..., n_edges_per_ray]
+    const int64_t num_samples,
+    const bool single_jitter,
+    const bool deterministic_center,
+    torch::Tensor intervals,
+    torch::Tensor samples
+    )
 {
     DEVICE_GUARD(cdfs);
     CHECK_INPUT(cdfs);
     TORCH_CHECK(cdfs.numel() == sdist.numel());
 
     at::cuda::CUDAStream stream = at::cuda::getCurrentCUDAStream();
-    int64_t max_threads = 512; // at::cuda::getCurrentDeviceProperties()->maxThreadsPerBlock;
-    int64_t max_blocks = 65535;
-    dim3 threads, blocks;
 
     // For jittering
     auto gen = at::get_generator_or_default<at::CUDAGeneratorImpl>(
@@ -211,35 +219,29 @@ std::vector<torch::Tensor> kernel_sample_intervals(
       rng_engine_inputs = gen->philox_cuda_state(4);
     }
 
-    auto data_size = sdist.sizes().vec();
-    data_size.back() = num_samples;
-    torch::Tensor samples = torch::empty(data_size, cdfs.options());
-    data_size.back() = num_samples + 1;
-    torch::Tensor intervals = torch::empty(data_size, cdfs.options());
-
+    //int64_t max_threads = 512;
+    int64_t max_threads = at::cuda::getCurrentDeviceProperties()->maxThreadsPerBlock;
+    int64_t max_blocks = 65535;
     int64_t n_samples = samples.numel();
 
-    // step 1. compute the ray_indices and samples
-    threads = dim3(min(max_threads, n_samples));
-    blocks = dim3(min(max_blocks, ceil_div<int64_t>(n_samples, threads.x)));
+    dim3 threads = dim3(min(max_threads, n_samples));
+    dim3 blocks = dim3(min(max_blocks, ceil_div<int64_t>(n_samples, threads.x)));
+
+    // step 1. compute samples
     sample_intervals_kernel<<<blocks, threads, 0, stream>>>(
         rand,
-        // cdfs
         RaySegments(sdist),
         cdfs.data_ptr<float>(),
-        // jittering
-        stratified,
+        single_jitter,
+        deterministic_center,
         rng_engine_inputs,
-        // output samples
         RaySegments(samples));
 
     // step 2. compute the intervals.
     compute_intervels_kernel<<<blocks, threads, 0, stream>>>(
-        // samples
         RaySegments(sdist),
         RaySegments(samples),
-        // output intervals
-        RaySegments(intervals));
+        RaySegments(intervals));  // output intervals
 
     return {intervals, samples};
 }
@@ -250,14 +252,43 @@ at::Tensor sample_intervals(
     const at::Tensor sdist,
     const at::Tensor cdfs,
     const int64_t num_samples,
-    const bool single_jitter=false)
+    const bool single_jitter)
 {
     if (num_samples <= 1)
         return at::Tensor();
 
-    std::vector<torch::Tensor> sample_list;
+    std::vector<at::Tensor> sample_list;
+    const bool deterministic_center = true;
 
-    sample_list = kernel_sample_intervals(rand, sdist, cdfs, num_samples, single_jitter);
+    auto data_size = sdist.sizes().vec();
+    data_size.back() = num_samples;
+    at::Tensor samples = torch::empty(data_size, cdfs.options());
+    data_size.back() = num_samples + 1;
+    at::Tensor intervals = torch::empty(data_size, cdfs.options());
+
+    sample_list = kernel_sample_intervals(rand, sdist, cdfs, num_samples, single_jitter, deterministic_center, intervals, samples);
 
     return sample_list[0];
 }
+
+
+at::Tensor sample_intervals(
+    const bool rand,
+    const at::Tensor sdist,
+    const at::Tensor cdfs,
+    const int64_t num_samples,
+    const bool single_jitter,
+    at::Tensor intervals,
+    at::Tensor samples)
+{
+    if (num_samples <= 1)
+        return at::Tensor();
+
+    std::vector<at::Tensor> sample_list;
+    const bool deterministic_center = true;
+
+    sample_list = kernel_sample_intervals(rand, sdist, cdfs, num_samples, single_jitter, deterministic_center, intervals, samples);
+
+    return sample_list[0];
+}
+
