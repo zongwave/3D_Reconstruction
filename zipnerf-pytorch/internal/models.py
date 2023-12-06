@@ -196,11 +196,11 @@ class Model(nn.Module):
                 profiler = utils.Timer("profile.forward.nerfacc_importance_sampling/")
                 with profiler:
                     sdist = self.backend.funcs.sample_intervals(
+                        rand,
                         sdist.contiguous(),
                         stepfun.integrate_weights(torch.softmax(logits_resample, dim=-1)).contiguous(),
                         num_samples,
-                        self.training,
-                        False)
+                        self.single_jitter)
                 function_profiling[profiler.name+mlpname]=profiler.elapsed
             else:
                 profiler = utils.Timer("profile.forward.before_sample_intervals/")

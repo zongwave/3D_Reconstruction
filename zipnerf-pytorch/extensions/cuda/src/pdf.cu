@@ -6,7 +6,41 @@
 #include <curand.h>
 #include <curand_kernel.h>
 
-#include "include/data_spec.hpp"
+
+#define CHECK_CUDA(x) TORCH_CHECK(x.is_cuda(), #x " must be a CUDA tensor")
+#define CHECK_CONTIGUOUS(x) \
+    TORCH_CHECK(x.is_contiguous(), #x " must be contiguous")
+#define CHECK_INPUT(x) \
+    CHECK_CUDA(x);     \
+    CHECK_CONTIGUOUS(x)
+#define CUDA_GET_THREAD_ID(tid, Q)                         \
+    const int tid = blockIdx.x * blockDim.x + threadIdx.x; \
+    if (tid >= Q)                                          \
+    return
+
+#define DEVICE_GUARD(_ten) \
+    const at::cuda::OptionalCUDAGuard device_guard(device_of(_ten));
+
+template <typename scalar_t>
+inline __device__ __host__ scalar_t ceil_div(scalar_t a, scalar_t b)
+{
+  return (a + b - 1) / b;
+}
+
+
+struct RaySegments {
+    RaySegments(torch::Tensor& t) :
+        vals(t.defined() ? t.data_ptr<float>() : nullptr),
+        n_edges(t.defined() ? t.numel() : 0),
+        n_edges_per_ray(t.defined() ? t.size(-1) : 0)
+    { }
+
+    float* vals;
+
+    int64_t n_edges;
+    int32_t n_edges_per_ray;
+};
+
 
 
 // Taken from:
@@ -51,68 +85,34 @@ __device__ int64_t upper_bound(const scalar_t *data_ss, int64_t start, int64_t e
   return start;
 }
 
-inline __device__ int32_t binary_search_chunk_id(
-    const int64_t item_id,
-    const int32_t n_chunks, 
-    const int64_t *chunk_starts)
-{
-    int32_t start = 0;
-    int32_t end = n_chunks;
-    while (start < end)
-    {
-        const int32_t mid = start + ((end - start) >> 1);
-        const int64_t mid_val = chunk_starts[mid];
-        if (!(mid_val > item_id)) start = mid + 1;
-        else end = mid;
-    }
-    return start;
-}
-
-
-
 
 __global__ void sample_intervals_kernel(
+    bool rand,
     // cdfs
-    PackedRaySegmentsSpec ray_segments,
+    RaySegments ray_segments,
     const float *cdfs,
     // jittering
     bool stratified,
     at::PhiloxCudaState philox_args,
     // outputs
-    PackedRaySegmentsSpec samples)
+    RaySegments samples)
 {
     // parallelize over outputs
     for (int64_t tid = blockIdx.x * blockDim.x + threadIdx.x; tid < samples.n_edges; tid += blockDim.x * gridDim.x)
     {
-        int32_t ray_id;
-        int64_t n_samples, sid;
-        if (samples.is_batched) {
-            ray_id = tid / samples.n_edges_per_ray;
-            n_samples = samples.n_edges_per_ray;
-            sid = tid - ray_id * samples.n_edges_per_ray;
-        } else {
-            ray_id = binary_search_chunk_id(tid, samples.n_rays, samples.chunk_starts) - 1;
-            samples.ray_indices[tid] = ray_id;
-            n_samples = samples.chunk_cnts[ray_id];
-            sid = tid - samples.chunk_starts[ray_id];
-        }
+        int32_t ray_id = tid / samples.n_edges_per_ray;
+        int64_t n_samples = samples.n_edges_per_ray;
+        int64_t sid = tid - ray_id * samples.n_edges_per_ray;
 
-        int64_t base, last;
-        if (ray_segments.is_batched) {
-            base = ray_id * ray_segments.n_edges_per_ray;
-            last = base + ray_segments.n_edges_per_ray - 1;
-        } else {
-            base = ray_segments.chunk_starts[ray_id];
-            last = base + ray_segments.chunk_cnts[ray_id] - 1;
-        }
+        int64_t base = ray_id * ray_segments.n_edges_per_ray;
+        int64_t last = base + ray_segments.n_edges_per_ray - 1;
 
         float u_floor = cdfs[base];
         float u_ceil = cdfs[last];
 
         float u_step = (u_ceil - u_floor) / n_samples;
-
         float bias = 0.5f;
-        if (stratified) {
+        if (rand && stratified) {
           auto seeds = at::cuda::philox::unpack(philox_args);
           curandStatePhilox4_32_10_t state;
           curand_init(std::get<0>(seeds), ray_id, std::get<1>(seeds), &state);
@@ -143,41 +143,22 @@ __global__ void sample_intervals_kernel(
 }
 
 __global__ void compute_intervels_kernel(
-    PackedRaySegmentsSpec ray_segments,
-    PackedRaySegmentsSpec samples,
+    RaySegments ray_segments,
+    RaySegments samples,
     // outputs
-    PackedRaySegmentsSpec intervals)
+    RaySegments intervals)
 {
     // parallelize over samples
     for (int64_t tid = blockIdx.x * blockDim.x + threadIdx.x; tid < samples.n_edges; tid += blockDim.x * gridDim.x)
     {
-        int32_t ray_id;
-        int64_t n_samples, sid;
-        if (samples.is_batched) {
-            ray_id = tid / samples.n_edges_per_ray;    
-            n_samples = samples.n_edges_per_ray;
-            sid = tid - ray_id * samples.n_edges_per_ray;
-        } else {
-            ray_id = samples.ray_indices[tid];
-            n_samples = samples.chunk_cnts[ray_id];
-            sid = tid - samples.chunk_starts[ray_id];
-        }
+        int32_t ray_id = tid / samples.n_edges_per_ray;
+        int64_t n_samples = samples.n_edges_per_ray;
+        int64_t sid = tid - ray_id * samples.n_edges_per_ray;
 
-        int64_t base, last;
-        if (ray_segments.is_batched) {
-            base = ray_id * ray_segments.n_edges_per_ray;
-            last = base + ray_segments.n_edges_per_ray - 1;
-        } else {
-            base = ray_segments.chunk_starts[ray_id];
-            last = base + ray_segments.chunk_cnts[ray_id] - 1;
-        }
+        int64_t base = ray_id * ray_segments.n_edges_per_ray;
+        int64_t last = base + ray_segments.n_edges_per_ray - 1;
 
-        int64_t base_out;
-        if (intervals.is_batched) {
-            base_out = ray_id * intervals.n_edges_per_ray;
-        } else {
-            base_out = intervals.chunk_starts[ray_id];
-        }
+        int64_t base_out = ray_id * intervals.n_edges_per_ray;
 
         float t_min = ray_segments.vals[base];
         float t_max = ray_segments.vals[last];
@@ -187,92 +168,33 @@ __global__ void compute_intervels_kernel(
             float t_next = samples.vals[tid + 1]; // FIXME: out of bounds?
             float half_width = (t_next - t) * 0.5f;
             intervals.vals[base_out] = fmaxf(t - half_width, t_min);
-            if (!intervals.is_batched) {
-                intervals.ray_indices[base_out] = ray_id;
-                intervals.is_left[base_out] = true;
-                intervals.is_right[base_out] = false;
-            }
+
         } else {
             float t = samples.vals[tid];
             float t_prev = samples.vals[tid - 1];
             float t_edge = (t + t_prev) * 0.5f;
             int64_t idx = base_out + sid;
             intervals.vals[idx] = t_edge;
-            if (!intervals.is_batched) {
-                intervals.ray_indices[idx] = ray_id;
-                intervals.is_left[idx] = true;
-                intervals.is_right[idx] = true;
-            }
+
             if (sid == n_samples - 1) {
                 float half_width = (t - t_prev) * 0.5f;
                 intervals.vals[idx + 1] = fminf(t + half_width, t_max);
-                if (!intervals.is_batched) {
-                    intervals.ray_indices[idx + 1] = ray_id;
-                    intervals.is_left[idx + 1] = false;
-                    intervals.is_right[idx + 1] = true;
-                }
             }
         }
     }
 }
 
 
-/* kernels for searchsorted */
-__global__ void searchsorted_kernel(
-    PackedRaySegmentsSpec query,
-    PackedRaySegmentsSpec key,
-    // outputs
-    int64_t *ids_left,
-    int64_t *ids_right)
-{
-    // parallelize over outputs
-    for (int64_t tid = blockIdx.x * blockDim.x + threadIdx.x; tid < query.n_edges; tid += blockDim.x * gridDim.x)
-    {
-        int32_t ray_id;
-        if (query.is_batched) {
-            ray_id = tid / query.n_edges_per_ray;    
-        } else {
-            if (query.ray_indices == nullptr) {
-                ray_id = binary_search_chunk_id(tid, query.n_rays, query.chunk_starts) - 1;
-            } else {
-                ray_id = query.ray_indices[tid];
-            }
-        }
-
-        int64_t base, last;
-        if (key.is_batched) {
-            base = ray_id * key.n_edges_per_ray;
-            last = base + key.n_edges_per_ray - 1;
-        } else {
-            base = key.chunk_starts[ray_id];
-            last = base + key.chunk_cnts[ray_id] - 1;
-        }
-
-        // searchsorted with "right" option:
-        // i.e. key.vals[p - 1] <= query.vals[tid] < key.vals[p]
-        int64_t p = upper_bound<float>(key.vals, base, last, query.vals[tid], nullptr);
-        if (query.is_batched) {
-            ids_left[tid] = max(min(p - 1, last), base) - base;
-            ids_right[tid] = max(min(p, last), base) - base;
-        } else {
-            ids_left[tid] = max(min(p - 1, last), base);
-            ids_right[tid] = max(min(p, last), base);
-        }
-    }
-}
-
-
-// Return batched RaySegmentsSpec because num_samples is same across rays.
-std::vector<RaySegmentsSpec> kernel_sample_intervals(
-    RaySegmentsSpec ray_segments,       // [..., n_edges_per_ray] or flattend
+std::vector<torch::Tensor> kernel_sample_intervals(
+    bool rand,
+    torch::Tensor sdist,       // [..., n_edges_per_ray] or flattend
     torch::Tensor cdfs,                 // [..., n_edges_per_ray] or flattend 
     int64_t num_samples,       
     bool stratified)  
 {
     DEVICE_GUARD(cdfs);
-    ray_segments.check();
     CHECK_INPUT(cdfs);
-    TORCH_CHECK(cdfs.numel() == ray_segments.vals.numel());
+    TORCH_CHECK(cdfs.numel() == sdist.numel());
 
     at::cuda::CUDAStream stream = at::cuda::getCurrentCUDAStream();
     int64_t max_threads = 512; // at::cuda::getCurrentDeviceProperties()->maxThreadsPerBlock;
@@ -289,90 +211,53 @@ std::vector<RaySegmentsSpec> kernel_sample_intervals(
       rng_engine_inputs = gen->philox_cuda_state(4);
     }
 
-    RaySegmentsSpec samples, intervals;
-    if (ray_segments.vals.ndimension() > 1){  // batched input
-        auto data_size = ray_segments.vals.sizes().vec();
-        data_size.back() = num_samples;
-        samples.vals = torch::empty(data_size, cdfs.options());
-        data_size.back() = num_samples + 1;
-        intervals.vals = torch::empty(data_size, cdfs.options());
-    } else { // flattend input
-        int64_t n_rays = ray_segments.chunk_cnts.numel();
-        samples.vals = torch::empty({n_rays, num_samples}, cdfs.options());
-        intervals.vals = torch::empty({n_rays, num_samples + 1}, cdfs.options());
-    }
-    int64_t n_samples = samples.vals.numel();
+    auto data_size = sdist.sizes().vec();
+    data_size.back() = num_samples;
+    torch::Tensor samples = torch::empty(data_size, cdfs.options());
+    data_size.back() = num_samples + 1;
+    torch::Tensor intervals = torch::empty(data_size, cdfs.options());
+
+    int64_t n_samples = samples.numel();
 
     // step 1. compute the ray_indices and samples
     threads = dim3(min(max_threads, n_samples));
     blocks = dim3(min(max_blocks, ceil_div<int64_t>(n_samples, threads.x)));
     sample_intervals_kernel<<<blocks, threads, 0, stream>>>(
+        rand,
         // cdfs
-        PackedRaySegmentsSpec(ray_segments),
+        RaySegments(sdist),
         cdfs.data_ptr<float>(),
         // jittering
         stratified,
         rng_engine_inputs,
         // output samples
-        PackedRaySegmentsSpec(samples));
+        RaySegments(samples));
 
     // step 2. compute the intervals.
     compute_intervels_kernel<<<blocks, threads, 0, stream>>>(
         // samples
-        PackedRaySegmentsSpec(ray_segments),
-        PackedRaySegmentsSpec(samples),
+        RaySegments(sdist),
+        RaySegments(samples),
         // output intervals
-        PackedRaySegmentsSpec(intervals));
+        RaySegments(intervals));
 
     return {intervals, samples};
 }
 
 
-// Find two indices {left, right} for each item in query,
-// such that: key.vals[left] <= query.vals < key.vals[right]
-std::vector<torch::Tensor> searchsorted(
-    RaySegmentsSpec query,
-    RaySegmentsSpec key)
-{
-    DEVICE_GUARD(query.vals);
-    query.check();
-    key.check();
-
-    // outputs
-    int64_t n_edges = query.vals.numel();
-
-    torch::Tensor ids_left = torch::empty(
-        query.vals.sizes(), query.vals.options().dtype(torch::kLong));
-    torch::Tensor ids_right = torch::empty(
-        query.vals.sizes(), query.vals.options().dtype(torch::kLong));
-
-    at::cuda::CUDAStream stream = at::cuda::getCurrentCUDAStream();
-    int64_t max_threads = 512; // at::cuda::getCurrentDeviceProperties()->maxThreadsPerBlock;
-    int64_t max_blocks = 65535;
-    dim3 threads = dim3(min(max_threads, n_edges));
-    dim3 blocks = dim3(min(max_blocks, ceil_div<int64_t>(n_edges, threads.x)));
-
-    searchsorted_kernel<<<blocks, threads, 0, stream>>>(
-        PackedRaySegmentsSpec(query),
-        PackedRaySegmentsSpec(key),
-        // outputs
-        ids_left.data_ptr<int64_t>(),
-        ids_right.data_ptr<int64_t>());
-
-    return {ids_left, ids_right};
-}
-
-
-at::Tensor sample_intervals(at::Tensor t, const at::Tensor cdfs, const int64_t num_samples, const bool single_jitter=false, const bool is_training=false)
+at::Tensor sample_intervals(
+    const bool rand,
+    const at::Tensor sdist,
+    const at::Tensor cdfs,
+    const int64_t num_samples,
+    const bool single_jitter=false)
 {
     if (num_samples <= 1)
         return at::Tensor();
 
-    std::vector<RaySegmentsSpec> sample_list;
-    RaySegmentsSpec intervals;
-    intervals.vals = t;
+    std::vector<torch::Tensor> sample_list;
 
-    sample_list = kernel_sample_intervals(intervals, cdfs, num_samples, false);
+    sample_list = kernel_sample_intervals(rand, sdist, cdfs, num_samples, single_jitter);
 
-    return sample_list[0].vals; 
+    return sample_list[0];
 }
