@@ -41,19 +41,17 @@ CXXFLAGS += -fPIC -Ofast -std=c++17
 #CXXFLAGS += -Wno-deprecated-declarations
 
 LDFLAGS += -L$(CONDA_ENV)/lib -lpython$(PYTHON_VERSION)
-#LDFLAGS += -L$(CONDA_ENV)/lib/python$(PYTHON_VERSION)/site-packages/torch/lib -lc10 -ltorch_global_deps -ltorch_cuda_linalg -lshm -ltorch_python -ltorch -ltorch_cuda -ltorch_cpu
-LDFLAGS += -L$(CONDA_ENV)/lib/python$(PYTHON_VERSION)/site-packages/torch/lib -lc10 -ltorch_python
+LDFLAGS += -L$(CONDA_ENV)/lib/python$(PYTHON_VERSION)/site-packages/torch/lib -ltorch_python -lc10
 
 # Rule to create the build directory if it doesn't exist
 $(shell mkdir -p $(BUILD_DIR))
 
-SOURCES_DPCPP := bindings.cpp rays.cpp gridencoder.dp.cpp #segment_coo.dp.cpp
+SOURCES_DPCPP := bindings.cpp rays.cpp gridencoder.dp.cpp pdf.cpp #segment_coo.dp.cpp
 
 # List of object files for gridencoder module
 OBJECTS_DPCPP := $(patsubst %.cpp,$(BUILD_DIR)/%.o,$(SOURCES_DPCPP))
 
 # Target dynamic library for gridencoder module
-# DPCPP_LIB := _gridencoder_dpcpp.so
 DPCPP_LIB := _dpcpp_backend.so
 TARGET_LIBS = $(DPCPP_LIB)
 
@@ -62,6 +60,7 @@ $(shell mkdir -p $(BUILD_DIR))
 
 # Rule for compiling .cpp files and generating .o files in the build directory
 $(BUILD_DIR)/%.o: %.cpp
+	@echo "Compiling $<"
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 # Default target
@@ -69,6 +68,7 @@ $(BUILD_DIR)/%.o: %.cpp
 all: $(DPCPP_LIB)
 
 $(DPCPP_LIB): $(OBJECTS_DPCPP)
+	@echo "Linking $@"
 	$(CXX) $(LDFLAGS) -shared $^ -o $@
 
 .PHONY: clean
