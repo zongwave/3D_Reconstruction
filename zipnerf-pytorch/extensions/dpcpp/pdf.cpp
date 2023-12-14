@@ -97,7 +97,7 @@ void sample_intervals_kernel(
 {
     // parallelize over outputs
     for (int64_t tid = item_ct1.get_group(2) * item_ct1.get_local_range(2) +
-                       item_ct1.get_local_id(02);
+                       item_ct1.get_local_id(2);
          tid < samples.n_edges;
          tid += item_ct1.get_local_range(2) * item_ct1.get_group_range(2))
     {
@@ -116,13 +116,13 @@ void sample_intervals_kernel(
             unsigned int seed = item_ct1.get_global_linear_id();
             seed = (seed * 0x100000 + 0x61C88647) % 0x100000000;  // Modulo 2^32 in hexadecimal
             bias = static_cast<float>(seed) / 0x100000000;  // Normalize to [0, 1)
-            float u_max = eps + (1.0 - eps) / n_samples;
-            float max_jitter = (1.0 - u_max) / (n_samples - 1) - 1e-8;
-            u = (1.0 - u_max) * sid / (n_samples - 1) + bias * max_jitter;
+            float u_max = eps + (1.0f - eps) / n_samples;
+            float max_jitter = (1.0f - u_max) / (n_samples - 1) - 1e-8f;
+            u = (1.0f - u_max) * sid / (n_samples - 1) + bias * max_jitter;
         } else {
-            float pad = 1.0 / (2 * n_samples);
-            float start = deterministic_center ? pad : 0.0;
-            float end = deterministic_center ? 1.0 - pad : 1.0;
+            float pad = 1.0f / (2 * n_samples);
+            float start = deterministic_center ? pad : 0.0f;
+            float end = deterministic_center ? 1.0f - pad : 1.0f;
             u = start + (end - start) * sid / (n_samples - 1);
         }
 
