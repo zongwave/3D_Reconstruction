@@ -28,8 +28,10 @@ def create_videos(config, base_dir, out_dir, out_name, num_frames):
     """Creates videos out of the images saved to disk."""
     names = [n for n in config.exp_path.split('/') if n]
     # Last two parts of checkpoint path are experiment name and scene name.
-    exp_name, scene_name = names[-2:]
-    video_prefix = f'{scene_name}_{exp_name}_{out_name}'
+    # EXPERIMENT="$SCENE"/"$BACKEND"/"sampleing"
+
+    scene_name, backend_name, exp_name = names[-3:]
+    video_prefix = f'{exp_name}_{backend_name}_{scene_name}_{out_name}'
 
     zpad = max(3, len(str(num_frames - 1)))
     idx_to_str = lambda idx: str(idx).zfill(zpad)
