@@ -110,13 +110,12 @@ class IntelDevice(BaseDevice):
         super().__init__()
         import intel_extension_for_pytorch
         self.synchronize = torch.xpu.synchronize
-        torch.set_default_tensor_type ('torch.xpu.FloatTensor')
 
     def synchronize(self):
         self.synchronize()
 
     def get_generator(self):
-        return torch.xpu.Generator()
+        return None
 
 
 class NvidiaDevice(BaseDevice):
