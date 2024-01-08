@@ -201,16 +201,16 @@ class Model(nn.Module):
 
                 profiler = utils.Timer("profile.forward.nerfacc_importance_sampling/")
                 with profiler:
-                    cdf = stepfun.integrate_weights(torch.softmax(logits_resample, dim=-1))
+                    cdfs = stepfun.integrate_weights(torch.softmax(logits_resample, dim=-1))
                     self.backend.synchronize()
                     sdist = self.backend.funcs.sample_intervals(
                         rand,
                         sdist.contiguous(),
-                        cdf.contiguous(),
+                        cdfs.contiguous(),
                         num_samples,
                         self.single_jitter,
-                        intervals,
-                        samples
+                        intervals.contiguous(),
+                        samples.contiguous()
                     )
                     self.backend.synchronize()
 
