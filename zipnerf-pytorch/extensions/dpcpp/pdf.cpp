@@ -238,7 +238,7 @@ std::vector<torch::Tensor> kernel_sample_intervals(
                                sample_segments,
                                item_ct1);
                        });
-    });
+    }).wait(); // Wait for the kernel to finish
 
     // step 2. compute the intervals.
     q_ct1.submit([&](sycl::handler& h) {
@@ -251,7 +251,7 @@ std::vector<torch::Tensor> kernel_sample_intervals(
                                intervals_segments,
                                item_ct1);
                        });
-    });
+    }).wait(); // Wait for the kernel to finish
 
     return {intervals, samples};
 }
