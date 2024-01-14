@@ -24,11 +24,11 @@ start_zipnerf()
     fi
 
     if [ "x$3" != "x" ]; then
-        NERFACC_SAMPLE=$3
+        IMPORTANCE_SAMPLING=$3
     fi
 
     #rm -rf exp/$EXPERIMENT
-    if [[ $NERFACC_SAMPLE =~ ^True$ ]]; then
+    if [[ $IMPORTANCE_SAMPLING =~ ^True$ ]]; then
         EXPERIMENT="$SCENE"/"$BACKEND"/"importance_sampling" 
     else
         EXPERIMENT="$SCENE"/"$BACKEND"/"sample_intervals" 
@@ -46,7 +46,7 @@ start_zipnerf()
     echo ""
 
     start_time=$(date +%s.%N)  # Record start time
-    bash $(pwd)/run_train.sh $BACKEND $SCENE $NERFACC_SAMPLE
+    bash $(pwd)/run_train.sh $BACKEND $SCENE $IMPORTANCE_SAMPLING
     end_time=$(date +%s.%N)  # Record end time
     train_time=$(printf "%.3f" $(echo "$end_time - $start_time" | bc))
     echo "Training elapsed time: $train_time seconds"
@@ -65,7 +65,7 @@ start_zipnerf()
     echo ""
     echo ""
     start_time=$(date +%s.%N)  # Record start time
-    bash $(pwd)/run_render.sh $BACKEND $SCENE $NERFACC_SAMPLE
+    bash $(pwd)/run_render.sh $BACKEND $SCENE $IMPORTANCE_SAMPLING
     end_time=$(date +%s.%N)  # Record end time
     render_time=$(printf "%.3f" $(echo "$end_time - $start_time" | bc))
     echo "Render elapsed time: $render_time seconds"
@@ -90,7 +90,7 @@ start_zipnerf()
     echo ""
     echo ""
     start_time=$(date +%s.%N)  # Record start time
-    bash $(pwd)/run_eval.sh $BACKEND $SCENE $NERFACC_SAMPLE
+    bash $(pwd)/run_eval.sh $BACKEND $SCENE $IMPORTANCE_SAMPLING
     end_time=$(date +%s.%N)  # Record end time
     eval_time=$(printf "%.3f" $(echo "$end_time - $start_time" | bc))
     echo "Evaluate elapsed time: $eval_time seconds"
@@ -111,52 +111,8 @@ start_zipnerf()
 }
 
 
-echo ""
-echo ""
-echo "========================================================"
-echo "==========  run zipnerf training dpcpp $SCENE importance_sampling =========="
-echo "========================================================"
-echo ""
-echo ""
-start_zipnerf dpcpp $SCENE True
-echo ""
-echo ""
 
+#start_zipnerf dpcpp $SCENE True
 
-echo ""
-echo ""
-echo "========================================================"
-echo "==========  run zipnerf training dpcpp $SCENE sample_intervals =========="
-echo "========================================================"
-echo ""
-echo ""
 start_zipnerf dpcpp $SCENE False
-echo ""
-echo ""
-
-
-echo ""
-echo ""
-echo "========================================================"
-echo "==========  run zipnerf training cuda $SCENE importance_sampling =========="
-echo "========================================================"
-echo ""
-echo ""
-#start_zipnerf cuda $SCENE True
-echo ""
-echo ""
-
-
-echo ""
-echo ""
-echo "========================================================"
-echo "==========  run zipnerf training cuda $SCENE sample_intervals =========="
-echo "========================================================"
-echo ""
-echo ""
-#start_zipnerf cuda $SCENE False
-echo ""
-echo ""
-
-
 

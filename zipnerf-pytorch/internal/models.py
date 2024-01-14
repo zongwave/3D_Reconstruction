@@ -187,19 +187,13 @@ class Model(nn.Module):
                 anneal * torch.log(weights + self.resample_padding),
                 torch.full_like(sdist[..., :-1], -torch.inf))
 
-            if self.config.nerfacc_sampling:
-                sizes = list(sdist.size())
-                sizes[-1] = num_samples
-                samples = torch.empty(sizes, device=sdist.device)
-                sizes[-1] = num_samples + 1
-                intervals = torch.empty(sizes, device=sdist.device)
-
-                profiler = utils.Timer("profile.forward.before_nerfacc_importance_sampling/")
+            if self.config.importance_sampling:
+                profiler = utils.Timer("profile.forward.before_importance_sampling/")
                 with profiler:
                     pass
                 function_profiling[profiler.name+mlpname]=profiler.elapsed
 
-                profiler = utils.Timer("profile.forward.nerfacc_importance_sampling/")
+                profiler = utils.Timer("profile.forward.importance_sampling/")
                 with profiler:
                     cdfs = stepfun.integrate_weights(torch.softmax(logits_resample, dim=-1))
                     self.backend.synchronize()
@@ -208,9 +202,7 @@ class Model(nn.Module):
                         sdist.contiguous(),
                         cdfs.contiguous(),
                         num_samples,
-                        self.single_jitter,
-                        intervals.contiguous(),
-                        samples.contiguous()
+                        self.single_jitter
                     )
                     self.backend.synchronize()
 

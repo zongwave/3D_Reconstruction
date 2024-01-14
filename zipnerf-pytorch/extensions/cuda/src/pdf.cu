@@ -192,7 +192,7 @@ __global__ void compute_intervels_kernel(
 }
 
 
-std::vector<torch::Tensor> kernel_sample_intervals(
+void kernel_sample_intervals(
     const bool rand,
     const torch::Tensor sdist,  // [..., n_edges_per_ray]
     const torch::Tensor cdfs,   // [..., n_edges_per_ray]
@@ -242,8 +242,6 @@ std::vector<torch::Tensor> kernel_sample_intervals(
         RaySegments(sdist),
         RaySegments(samples),
         RaySegments(intervals));  // output intervals
-
-    return {intervals, samples};
 }
 
 
@@ -257,7 +255,6 @@ at::Tensor sample_intervals(
     if (num_samples <= 1)
         return at::Tensor();
 
-    std::vector<at::Tensor> sample_list;
     const bool deterministic_center = true;
 
     auto data_size = sdist.sizes().vec();
@@ -266,9 +263,9 @@ at::Tensor sample_intervals(
     data_size.back() = num_samples + 1;
     at::Tensor intervals = torch::empty(data_size, cdfs.options());
 
-    sample_list = kernel_sample_intervals(rand, sdist, cdfs, num_samples, single_jitter, deterministic_center, intervals, samples);
+    kernel_sample_intervals(rand, sdist, cdfs, num_samples, single_jitter, deterministic_center, intervals, samples);
 
-    return sample_list[0];
+    return intervals;
 }
 
 
@@ -284,11 +281,10 @@ at::Tensor sample_intervals(
     if (num_samples <= 1)
         return at::Tensor();
 
-    std::vector<at::Tensor> sample_list;
     const bool deterministic_center = true;
 
-    sample_list = kernel_sample_intervals(rand, sdist, cdfs, num_samples, single_jitter, deterministic_center, intervals, samples);
+    kernel_sample_intervals(rand, sdist, cdfs, num_samples, single_jitter, deterministic_center, intervals, samples);
 
-    return sample_list[0];
+    return intervals;
 }
 

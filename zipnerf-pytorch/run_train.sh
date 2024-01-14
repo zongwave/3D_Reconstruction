@@ -11,7 +11,7 @@ trap cleanup INT
 
 BACKEND=dpcpp
 SCENE=garden
-NERFACC_SAMPLE=False
+IMPORTANCE_SAMPLING=False
 
 if [ "x$1" != "x" ]; then
     BACKEND=$1
@@ -22,13 +22,13 @@ if [ "x$2" != "x" ]; then
 fi
 
 if [ "x$3" != "x" ]; then
-    NERFACC_SAMPLE=$3
+    IMPORTANCE_SAMPLING=$3
 fi
 
 DATA_ROOT=data
 DATA_DIR="$DATA_ROOT"/"$SCENE"
 
-if [[ $NERFACC_SAMPLE =~ ^True$ ]]; then
+if [[ $IMPORTANCE_SAMPLING =~ ^True$ ]]; then
     EXPERIMENT="$SCENE"/"$BACKEND"/"importance_sampling"
 else
     EXPERIMENT="$SCENE"/"$BACKEND"/"sample_intervals"
@@ -40,7 +40,7 @@ if [ "$BACKEND" == "dpcpp" ]; then
       --gin_bindings="Config.data_dir = '${DATA_DIR}'" \
       --gin_bindings="Config.exp_name = '${EXPERIMENT}'" \
       --gin_bindings="Config.dpcpp_backend = True" \
-      --gin_bindings="Config.nerfacc_sampling = ${NERFACC_SAMPLE}" \
+      --gin_bindings="Config.importance_sampling = ${IMPORTANCE_SAMPLING}" \
       --gin_bindings="Config.factor = 4" \
       --gin_bindings="Config.batch_size = 8192" \
       --gin_bindings="Config.max_steps = 25000" \
@@ -56,7 +56,7 @@ else
       --gin_bindings="Config.data_dir = '${DATA_DIR}'" \
       --gin_bindings="Config.exp_name = '${EXPERIMENT}'" \
       --gin_bindings="Config.dpcpp_backend = False" \
-      --gin_bindings="Config.nerfacc_sampling = ${NERFACC_SAMPLE}" \
+      --gin_bindings="Config.importance_sampling = ${IMPORTANCE_SAMPLING}" \
       --gin_bindings="Config.factor = 4" \
       --gin_bindings="Config.batch_size = 8192" \
       --gin_bindings="Config.max_steps = 25000" \
