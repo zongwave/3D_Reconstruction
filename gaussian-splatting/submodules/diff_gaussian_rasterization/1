@@ -1,0 +1,886 @@
+clang++ -fsycl -fsycl-targets=nvptx64-nvidia-cuda -Xclang -fdenormal-fp-math=ieee -DNVIDIA_GPU=1 -I/home/jerry/anaconda3/envs/zipnerf2/include/python3.9 -I/home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/torch/include/torch/csrc/api/include -I/home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/torch/include -I/home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/torch/include/ATen -I/home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/numpy/core/include -fPIC -Ofast -std=c++17 -v -c cuda_rasterizer/rasterizer_impl.dp.cpp -o build/cuda_rasterizer/rasterizer_impl.dp.o
+Intel(R) oneAPI DPC++/C++ Compiler 2024.0.0 (2024.0.0.20231017)
+Target: x86_64-unknown-linux-gnu
+Thread model: posix
+InstalledDir: /opt/intel/oneapi/compiler/2024.0/bin/compiler
+Found candidate GCC installation: /usr/lib/gcc/x86_64-linux-gnu/10
+Found candidate GCC installation: /usr/lib/gcc/x86_64-linux-gnu/8
+Found candidate GCC installation: /usr/lib/gcc/x86_64-linux-gnu/9
+Selected GCC installation: /usr/lib/gcc/x86_64-linux-gnu/10
+Candidate multilib: .;@m64
+Selected multilib: .;@m64
+Found CUDA installation: /usr/local/cuda-11.7, version 11.7
+ "/opt/intel/oneapi/compiler/2024.0/bin/compiler/clang" -cc1 -triple nvptx64-nvidia-cuda -aux-triple x86_64-unknown-linux-gnu -fsycl-is-device -fdeclare-spirv-builtins -fenable-sycl-dae -Wno-sycl-strict -fsycl-int-header=/tmp/clang-337d4d2d90/rasterizer_impl.dp-header-5f3b07.h -fsycl-int-footer=/tmp/clang-337d4d2d90/rasterizer_impl.dp-footer-f74347.h -sycl-std=2020 -fsycl-unique-prefix=uid2cf9c19eeb9140df -D__SYCL_TARGET_NVIDIA_GPU_SM_50__ -D__SYCL_ANY_DEVICE_HAS_ANY_ASPECT__=1 -emit-llvm-bc -emit-llvm-uselists -disable-free -clear-ast-before-backend -disable-llvm-verifier -discard-value-names -main-file-name rasterizer_impl.dp.cpp -fsycl-use-main-file-name -full-main-file-name cuda_rasterizer/rasterizer_impl.dp.cpp -mrelocation-model pic -pic-level 2 -fhalf-no-semantic-interposition -mframe-pointer=all -menable-no-infs -menable-no-nans -fapprox-func -funsafe-math-optimizations -fno-signed-zeros -mreassociate -freciprocal-math -fdenormal-fp-math=preserve-sign,preserve-sign -ffp-contract=fast -fno-rounding-math -ffast-math -ffinite-math-only -no-integrated-as -aux-target-cpu x86-64 -internal-isystem /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl -internal-isystem /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include -mlink-builtin-bitcode /opt/intel/oneapi/compiler/2024.0/lib/clang/17/../../clc/remangled-l64-signed_char.libspirv-nvptx64-nvidia-cuda.bc -mlink-builtin-bitcode /usr/local/cuda-11.7/nvvm/libdevice/libdevice.10.bc -target-sdk-version=11.7 -target-cpu sm_50 -target-feature +ptx77 -debugger-tuning=gdb -fno-dwarf-directory-asm -v -resource-dir /opt/intel/oneapi/compiler/2024.0/lib/clang/17 -internal-isystem /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl -internal-isystem /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include -D NVIDIA_GPU=1 -I /home/jerry/anaconda3/envs/zipnerf2/include/python3.9 -I /home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/torch/include/torch/csrc/api/include -I /home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/torch/include -I /home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/torch/include/ATen -I /home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/numpy/core/include -I/opt/intel/oneapi/tbb/2021.11/env/../include -I/opt/intel/oneapi/mpi/2021.11/include -I/opt/intel/oneapi/mkl/2024.0/include -I/opt/intel/oneapi/ippcp/2021.9/include -I/opt/intel/oneapi/ipp/2021.10/include -I/opt/intel/oneapi/dpl/2022.3/include -I/opt/intel/oneapi/dpcpp-ct/2024.0/include -I/opt/intel/oneapi/dnnl/2024.0/include -I/opt/intel/oneapi/dev-utilities/2024.0/include -I/opt/intel/oneapi/dal/2024.0/include/dal -I/opt/intel/oneapi/compiler/2024.0/opt/oclfpga/include -I/opt/intel/oneapi/ccl/2021.11/include -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/c++/10 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/x86_64-linux-gnu/c++/10 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/c++/10/backward -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/c++/10 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/x86_64-linux-gnu/c++/10 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/c++/10/backward -internal-isystem /opt/intel/oneapi/compiler/2024.0/lib/clang/17/include -internal-isystem /usr/local/include -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/10/../../../../x86_64-linux-gnu/include -internal-externc-isystem /usr/include/x86_64-linux-gnu -internal-externc-isystem /include -internal-externc-isystem /usr/include -internal-isystem /usr/local/cuda-11.7/include -internal-isystem /opt/intel/oneapi/compiler/2024.0/lib/clang/17/include -internal-isystem /usr/local/include -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/10/../../../../x86_64-linux-gnu/include -internal-externc-isystem /usr/include/x86_64-linux-gnu -internal-externc-isystem /include -internal-externc-isystem /usr/include -Ofast -std=c++17 -fdeprecated-macro -fdebug-compilation-dir=/home/jerry/projects/gaussian-splatting_test3/submodules/diff-gaussian-rasterization -ferror-limit 19 -fgpu-rdc -fgnuc-version=4.2.1 -fcxx-exceptions -fexceptions -mllvm -enable-gvn-hoist -vectorize-loops -vectorize-slp -fdenormal-fp-math=ieee -D__GCC_HAVE_DWARF2_CFI_ASM=1 -o /tmp/clang-337d4d2d90/rasterizer_impl-sm_50-0e72a7.bc -x c++ cuda_rasterizer/rasterizer_impl.dp.cpp
+clang -cc1 version 17.0.0 based upon LLVM 17.0.0git default target x86_64-unknown-linux-gnu
+ignoring nonexistent directory "/usr/lib/gcc/x86_64-linux-gnu/10/../../../../x86_64-linux-gnu/include"
+ignoring nonexistent directory "/include"
+ignoring nonexistent directory "/usr/lib/gcc/x86_64-linux-gnu/10/../../../../x86_64-linux-gnu/include"
+ignoring nonexistent directory "/include"
+ignoring duplicate directory "/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl"
+ignoring duplicate directory "/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include"
+ignoring duplicate directory "/usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/c++/10"
+ignoring duplicate directory "/usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/x86_64-linux-gnu/c++/10"
+ignoring duplicate directory "/usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/c++/10/backward"
+ignoring duplicate directory "/opt/intel/oneapi/compiler/2024.0/lib/clang/17/include"
+ignoring duplicate directory "/usr/local/include"
+ignoring duplicate directory "/usr/include/x86_64-linux-gnu"
+ignoring duplicate directory "/usr/include"
+#include "..." search starts here:
+#include <...> search starts here:
+ /home/jerry/anaconda3/envs/zipnerf2/include/python3.9
+ /home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/torch/include/torch/csrc/api/include
+ /home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/torch/include
+ /home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/torch/include/ATen
+ /home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/numpy/core/include
+ /opt/intel/oneapi/tbb/2021.11/env/../include
+ /opt/intel/oneapi/mpi/2021.11/include
+ /opt/intel/oneapi/mkl/2024.0/include
+ /opt/intel/oneapi/ippcp/2021.9/include
+ /opt/intel/oneapi/ipp/2021.10/include
+ /opt/intel/oneapi/dpl/2022.3/include
+ /opt/intel/oneapi/dpcpp-ct/2024.0/include
+ /opt/intel/oneapi/dnnl/2024.0/include
+ /opt/intel/oneapi/dev-utilities/2024.0/include
+ /opt/intel/oneapi/dal/2024.0/include/dal
+ /opt/intel/oneapi/compiler/2024.0/opt/oclfpga/include
+ /opt/intel/oneapi/ccl/2021.11/include
+ /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl
+ /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include
+ /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/c++/10
+ /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/x86_64-linux-gnu/c++/10
+ /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/c++/10/backward
+ /opt/intel/oneapi/compiler/2024.0/lib/clang/17/include
+ /usr/local/include
+ /usr/include/x86_64-linux-gnu
+ /usr/include
+ /usr/local/cuda-11.7/include
+End of search list.
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  493 |                 sycl::nd_range<1>(_WGSize, _WGSize), [=](sycl::nd_item<1> __self_item) {
+      |                                                      ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:493:54: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:13:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/algorithm:27:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/execution_defs.h:218:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/execution_sycl_defs.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/dpcpp/sycl_defs.h:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/sycl.hpp:16:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/backend.hpp:19:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/detail/backend_traits_opencl.hpp:25:
+In file included from /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/queue.hpp:15:
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+  259 | class RoundedRangeKernel {
+      |       ^
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl/handler.hpp:259:7: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+328 warnings generated.
+ "/opt/intel/oneapi/compiler/2024.0/bin/compiler/append-file" cuda_rasterizer/rasterizer_impl.dp.cpp --append=/tmp/clang-337d4d2d90/rasterizer_impl.dp-footer-f74347.h --orig-filename=cuda_rasterizer/rasterizer_impl.dp.cpp --output=/tmp/clang-337d4d2d90/rasterizer_impl-c68546.cpp --use-include
+ "/opt/intel/oneapi/compiler/2024.0/bin/compiler/clang" -cc1 -triple x86_64-unknown-linux-gnu -sycl-std=2020 -fsycl-unique-prefix=uid2cf9c19eeb9140df -include /tmp/clang-337d4d2d90/rasterizer_impl.dp-header-5f3b07.h -dependency-filter /tmp/clang-337d4d2d90/rasterizer_impl.dp-header-5f3b07.h -fsycl-enable-int-header-diags -fsycl-is-host -D__SYCL_TARGET_NVIDIA_GPU_SM_50__ -D__SYCL_ANY_DEVICE_HAS_ANY_ASPECT__=1 -emit-obj -disable-free -clear-ast-before-backend -disable-llvm-verifier -discard-value-names -main-file-name rasterizer_impl.dp.cpp -fsycl-use-main-file-name -full-main-file-name cuda_rasterizer/rasterizer_impl.dp.cpp -mrelocation-model pic -pic-level 2 -fhalf-no-semantic-interposition -mframe-pointer=none -menable-no-infs -menable-no-nans -fapprox-func -funsafe-math-optimizations -fno-signed-zeros -mreassociate -freciprocal-math -fdenormal-fp-math=preserve-sign,preserve-sign -ffp-contract=fast -fno-rounding-math -ffast-math -ffinite-math-only -mconstructor-aliases -funwind-tables=2 -target-cpu x86-64 -tune-cpu generic --dependent-lib=sycl-devicelib-host -debugger-tuning=gdb -v -fcoverage-compilation-dir=/home/jerry/projects/gaussian-splatting_test3/submodules/diff-gaussian-rasterization -resource-dir /opt/intel/oneapi/compiler/2024.0/lib/clang/17 -internal-isystem /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl -internal-isystem /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include -iquote cuda_rasterizer -D NVIDIA_GPU=1 -I /home/jerry/anaconda3/envs/zipnerf2/include/python3.9 -I /home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/torch/include/torch/csrc/api/include -I /home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/torch/include -I /home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/torch/include/ATen -I /home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/numpy/core/include -I/opt/intel/oneapi/tbb/2021.11/env/../include -I/opt/intel/oneapi/mpi/2021.11/include -I/opt/intel/oneapi/mkl/2024.0/include -I/opt/intel/oneapi/ippcp/2021.9/include -I/opt/intel/oneapi/ipp/2021.10/include -I/opt/intel/oneapi/dpl/2022.3/include -I/opt/intel/oneapi/dpcpp-ct/2024.0/include -I/opt/intel/oneapi/dnnl/2024.0/include -I/opt/intel/oneapi/dev-utilities/2024.0/include -I/opt/intel/oneapi/dal/2024.0/include/dal -I/opt/intel/oneapi/compiler/2024.0/opt/oclfpga/include -I/opt/intel/oneapi/ccl/2021.11/include -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/c++/10 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/x86_64-linux-gnu/c++/10 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/c++/10/backward -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/c++/10 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/x86_64-linux-gnu/c++/10 -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/c++/10/backward -internal-isystem /opt/intel/oneapi/compiler/2024.0/lib/clang/17/include -internal-isystem /usr/local/include -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/10/../../../../x86_64-linux-gnu/include -internal-externc-isystem /usr/include/x86_64-linux-gnu -internal-externc-isystem /include -internal-externc-isystem /usr/include -internal-isystem /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl -internal-isystem /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include -internal-isystem /opt/intel/oneapi/compiler/2024.0/lib/clang/17/include -internal-isystem /usr/local/include -internal-isystem /usr/lib/gcc/x86_64-linux-gnu/10/../../../../x86_64-linux-gnu/include -internal-externc-isystem /usr/include/x86_64-linux-gnu -internal-externc-isystem /include -internal-externc-isystem /usr/include -internal-isystem /usr/local/cuda-11.7/include -Ofast -std=c++17 -fdeprecated-macro -fdebug-compilation-dir=/home/jerry/projects/gaussian-splatting_test3/submodules/diff-gaussian-rasterization -ferror-limit 19 -fgpu-rdc -fgnuc-version=4.2.1 -fcxx-exceptions -fexceptions -mllvm -enable-gvn-hoist -vectorize-loops -vectorize-slp -fdenormal-fp-math=ieee -faddrsig -D__GCC_HAVE_DWARF2_CFI_ASM=1 -mllvm -sycl-host -o /tmp/clang-337d4d2d90/rasterizer_impl-0e75e4.o -x c++ /tmp/clang-337d4d2d90/rasterizer_impl-c68546.cpp
+clang -cc1 version 17.0.0 based upon LLVM 17.0.0git default target x86_64-unknown-linux-gnu
+ignoring nonexistent directory "/usr/lib/gcc/x86_64-linux-gnu/10/../../../../x86_64-linux-gnu/include"
+ignoring nonexistent directory "/include"
+ignoring nonexistent directory "/usr/lib/gcc/x86_64-linux-gnu/10/../../../../x86_64-linux-gnu/include"
+ignoring nonexistent directory "/include"
+ignoring duplicate directory "/usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/c++/10"
+ignoring duplicate directory "/usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/x86_64-linux-gnu/c++/10"
+ignoring duplicate directory "/usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/c++/10/backward"
+ignoring duplicate directory "/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl"
+ignoring duplicate directory "/opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include"
+ignoring duplicate directory "/opt/intel/oneapi/compiler/2024.0/lib/clang/17/include"
+ignoring duplicate directory "/usr/local/include"
+ignoring duplicate directory "/usr/include/x86_64-linux-gnu"
+ignoring duplicate directory "/usr/include"
+#include "..." search starts here:
+ cuda_rasterizer
+#include <...> search starts here:
+ /home/jerry/anaconda3/envs/zipnerf2/include/python3.9
+ /home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/torch/include/torch/csrc/api/include
+ /home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/torch/include
+ /home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/torch/include/ATen
+ /home/jerry/anaconda3/envs/zipnerf2/lib/python3.9/site-packages/numpy/core/include
+ /opt/intel/oneapi/tbb/2021.11/env/../include
+ /opt/intel/oneapi/mpi/2021.11/include
+ /opt/intel/oneapi/mkl/2024.0/include
+ /opt/intel/oneapi/ippcp/2021.9/include
+ /opt/intel/oneapi/ipp/2021.10/include
+ /opt/intel/oneapi/dpl/2022.3/include
+ /opt/intel/oneapi/dpcpp-ct/2024.0/include
+ /opt/intel/oneapi/dnnl/2024.0/include
+ /opt/intel/oneapi/dev-utilities/2024.0/include
+ /opt/intel/oneapi/dal/2024.0/include/dal
+ /opt/intel/oneapi/compiler/2024.0/opt/oclfpga/include
+ /opt/intel/oneapi/ccl/2021.11/include
+ /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include/sycl
+ /opt/intel/oneapi/compiler/2024.0/bin/compiler/../../include
+ /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/c++/10
+ /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/x86_64-linux-gnu/c++/10
+ /usr/lib/gcc/x86_64-linux-gnu/10/../../../../include/c++/10/backward
+ /opt/intel/oneapi/compiler/2024.0/lib/clang/17/include
+ /usr/local/include
+ /usr/include/x86_64-linux-gnu
+ /usr/include
+ /usr/local/cuda-11.7/include
+End of search list.
+In file included from cuda_rasterizer/rasterizer_impl.dp.cpp:27:
+In file included from /opt/intel/oneapi/dpcpp-ct/2024.0/include/dpct/dpl_utils.hpp:15:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/execution:34:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/glue_algorithm_impl.h:26:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/algorithm_impl_hetero.h:22:
+In file included from /opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../parallel_backend.h:32:
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+ 1603 |                 __cgh.parallel_for<_GlobalSortName...>(sycl::range</*dim=*/1>(__steps), [=](sycl::item</*dim=*/1> __item_id)
+      |                                                                                         ^
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+/opt/intel/oneapi/dpl/2022.3/include/oneapi/dpl/pstl/hetero/../hetero/dpcpp/parallel_backend_sycl.h:1603:89: warning: loop not unrolled: the optimizer was unable to perform the requested transformation; the transformation might be disabled or specified as part of an unsupported transformation ordering [-Wpass-failed=transform-warning]
+32 warnings generated.
+ "/opt/intel/oneapi/compiler/2024.0/bin/compiler/clang-offload-bundler" -type=o -targets=sycl-nvptx64-nvidia-cuda-sm_50,host-x86_64-unknown-linux-gnu -output=build/cuda_rasterizer/rasterizer_impl.dp.o -input=/tmp/clang-337d4d2d90/rasterizer_impl-sm_50-0e72a7.bc -input=/tmp/clang-337d4d2d90/rasterizer_impl-0e75e4.o
+/opt/intel/oneapi/compiler/2024.0/bin/compiler/clang-offload-bundler: error: 'build/cuda_rasterizer/rasterizer_impl.dp.o': No such file or directory
+clang++: error: clang-offload-bundler command failed with exit code 1 (use -v to see invocation)
+make: *** [Makefile:68: build/cuda_rasterizer/rasterizer_impl.dp.o] Error 1
