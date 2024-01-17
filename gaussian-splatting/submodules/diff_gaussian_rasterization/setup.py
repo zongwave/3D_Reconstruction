@@ -10,7 +10,7 @@
 #
 
 from setuptools import setup
-from torch.utils.cpp_extension import CUDAExtension, BuildExtension
+from intel_extension_for_pytorch.xpu.cpp_extension import DPCPPExtension, DpcppBuildExtension
 import os
 os.path.dirname(os.path.abspath(__file__))
 
@@ -18,17 +18,17 @@ setup(
     name="diff_gaussian_rasterization",
     packages=['diff_gaussian_rasterization'],
     ext_modules=[
-        CUDAExtension(
+        DPCPPExtension(
             name="diff_gaussian_rasterization._C",
             sources=[
-            "cuda_rasterizer/rasterizer_impl.cu",
-            "cuda_rasterizer/forward.cu",
-            "cuda_rasterizer/backward.cu",
-            "rasterize_points.cu",
-            "ext.cpp"],
-            extra_compile_args={"nvcc": ["-I" + os.path.join(os.path.dirname(os.path.abspath(__file__)), "third_party/glm/")]})
+            "cuda_rasterizer/rasterizer_impl.dp.cpp",
+            "cuda_rasterizer/forward.dp.cpp",
+            "cuda_rasterizer/backward.dp.cpp",
+            "rasterize_points.dp.cpp",
+            "ext.dp.cpp"],
+            extra_compile_args={"cxx": ["-Ofast","-I" + os.path.join(os.path.dirname(os.path.abspath(__file__)), "third_party/glm/")]})
         ],
     cmdclass={
-        'build_ext': BuildExtension
+        'build_ext': DpcppBuildExtension
     }
 )
