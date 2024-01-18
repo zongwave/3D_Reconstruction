@@ -9,13 +9,13 @@
 # For inquiries contact  george.drettakis@inria.fr
 #
 
-from setuptools import setup, Extension
-from torch.utils.cpp_extension import CUDAExtension, BuildExtension
+from setuptools import setup
 import os
 
 sycl_backend = True
 
 if not sycl_backend:
+    from torch.utils.cpp_extension import CUDAExtension, BuildExtension
     cxx_compiler_flags = []
     if os.name == 'nt':
         cxx_compiler_flags.append("/wd4624")
@@ -37,28 +37,22 @@ if not sycl_backend:
         }
     )
 else:
-    from setuptools.command.build_ext import build_ext
-    import sys
-    import torch
-
-    dpcpp_compiler = 'icpx'
-    dpcpp_compile_options = ['-fsycl']
-    torch_root = os.environ['CONDA_DEFAULT_ENV']
-
-    class DPCPPBuildExt(build_ext):
-        def build_extensions(self):
-            self.compiler.set_executable("compiler_so", "icpx")
-            self.compiler.set_executable("compiler_cxx", "icpx")
-            self.compiler.set_executable("linker_so", "icpx")
-            build_ext.build_extensions(self)
-
-    extension_module = Extension("simple_knn._C",
-                             sources=["spatial.dp.cpp", "simple_knn.dp.cpp", "ext.cpp"],
-                             extra_compile_args=["-fsycl", 
-                                                 "-fsycl-targets=nvptx64-nvidia-cuda"],
-                             include_dirs = [path for path in torch.utils.cpp_extension.include_paths()],
-                             language='c++')
-    setup(name="simple_knn",
-          ext_modules=[extension_module],
-          cmdclass={'build_ext': DPCPPBuildExt})
-    
+    from intel_extension_for_pytorch.xpu.cpp_extension import DPCPPExtension, DpcppBuildExtension
+    sycl_targets = 'spir64_gen'
+    sycl_device = 'dg2'
+    setup(
+        name="simple_knn",
+        ext_modules=[
+            DPCPPExtension(
+                name="simple_knn._C",
+                sources=[
+                "spatial.dp.cpp", 
+                "simple_knn.dp.cpp",
+                "ext.dp.cpp"],
+                extra_compile_args={"cxx": ["-DINTEL_GPU=1","-fsycl-targets="+sycl_targets,"-Xclang","-fdenormal-fp-math=ieee","-Ofast"]},
+                extra_link_args=["-fsycl-targets="+sycl_targets,"-Xs","\"-device "+sycl_device+"\"","-v"])
+            ],
+        cmdclass={
+            'build_ext': DpcppBuildExtension
+        }
+    )
