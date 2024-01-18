@@ -142,7 +142,7 @@ def main(unused_argv):
             else:
                 rendering = models.render_image(model, accelerator,
                                                 batch, False, 1, config)
-                
+
             if not accelerator.is_main_process:  # Only record via host 0.
                 continue
 
@@ -178,17 +178,16 @@ def main(unused_argv):
                     rgb_gt = crop_fn(rgb_gt)
 
                 metric = metric_harness(rgb, rgb_gt)
-                
+
                 img1 = torch.from_numpy(rgb).permute(2,0,1)
                 img2 = torch.from_numpy(rgb_gt).permute(2,0,1)
-                
-                if str(accelerator.device) == 'xpu:0':
+
+                #if str(accelerator.device) == 'xpu:0':
                     # print(str(accelerator.device) == 'xpu:0',type(accelerator.device))
-                    img1 = accelerate.utils.send_to_device(img1, 'xpu:0')
-                    img2 = accelerate.utils.send_to_device(img2, 'xpu:0')
+                    #img1 = accelerate.utils.send_to_device(img1, 'xpu:0')
+                    #img2 = accelerate.utils.send_to_device(img2, 'xpu:0')
                 metric['lpips'] = float(loss_fn_alex(img1*2.0-1.0,img2*2.0-1.0))  # [0,1] -> [-1,1] 
-                
-                
+
                 # metric_cc = metric_harness(rgb_cc, rgb_gt)
 
                 # img1 = torch.from_numpy(rgb_cc).permute(2,0,1)

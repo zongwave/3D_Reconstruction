@@ -69,7 +69,7 @@ class Model(nn.Module):
         # being regularized.
         self.nerf_mlp = NerfMLP(num_glo_features=self.num_glo_features,
                                 num_glo_embeddings=self.num_glo_embeddings)
-        
+
         if self.single_mlp:
             self.prop_mlp = self.nerf_mlp
         elif not self.distinct_prop:
@@ -193,6 +193,12 @@ class Model(nn.Module):
                     pass
                 function_profiling[profiler.name+mlpname]=profiler.elapsed
 
+                sizes = list(sdist.size())
+                sizes[-1] = num_samples
+                samples = torch.empty(sizes, device=sdist.device)
+                sizes[-1] = num_samples + 1
+                intervals = torch.empty(sizes, device=sdist.device)
+
                 profiler = utils.Timer("profile.forward.importance_sampling/")
                 with profiler:
                     cdfs = stepfun.integrate_weights(torch.softmax(logits_resample, dim=-1))
@@ -202,7 +208,9 @@ class Model(nn.Module):
                         sdist.contiguous(),
                         cdfs.contiguous(),
                         num_samples,
-                        self.single_jitter
+                        self.single_jitter,
+                        intervals.contiguous(),
+                        samples.contiguous()
                     )
                     self.backend.synchronize()
 
@@ -245,7 +253,6 @@ class Model(nn.Module):
                     rand,
                     std_scale=self.std_scale)
             function_profiling[profiler.name+mlpname]=profiler.elapsed
-
 
             # Push our Gaussians through one of our two MLPs.
             mlp = (self.get_submodule(

@@ -250,30 +250,6 @@ at::Tensor sample_intervals(
     const at::Tensor sdist,
     const at::Tensor cdfs,
     const int64_t num_samples,
-    const bool single_jitter)
-{
-    if (num_samples <= 1)
-        return at::Tensor();
-
-    const bool deterministic_center = true;
-
-    auto data_size = sdist.sizes().vec();
-    data_size.back() = num_samples;
-    at::Tensor samples = torch::empty(data_size, cdfs.options());
-    data_size.back() = num_samples + 1;
-    at::Tensor intervals = torch::empty(data_size, cdfs.options());
-
-    kernel_sample_intervals(rand, sdist, cdfs, num_samples, single_jitter, deterministic_center, intervals, samples);
-
-    return intervals;
-}
-
-
-at::Tensor sample_intervals(
-    const bool rand,
-    const at::Tensor sdist,
-    const at::Tensor cdfs,
-    const int64_t num_samples,
     const bool single_jitter,
     at::Tensor intervals,
     at::Tensor samples)

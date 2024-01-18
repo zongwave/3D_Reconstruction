@@ -204,7 +204,7 @@ def main(unused_argv):
                         compute_extras=compute_extras,
                         zero_glo=False)
                 ttime=time.time()
-    
+
                 if config.enable_function_profiling:
                     components_time['profile/forward']=ttime-stime
                     for k, y in function_profiling.items():
@@ -256,12 +256,11 @@ def main(unused_argv):
                 loss = sum(losses.values())
                 stats['loss'] = loss.item()
                 stats['losses'] = tree_map(lambda x: x.item(), losses)
-                
+
                 ttime=time.time()
                 if config.enable_function_profiling:
                     components_time['profile/loss_calculation']=ttime-stime
-                
-                
+
                 stime=time.time()
                 # accelerator automatically handle the scale
                 accelerator.backward(loss)
@@ -271,7 +270,7 @@ def main(unused_argv):
                 if config.enable_function_profiling:
                     for k, y in components_time.items():
                         profiling[k] = y if k not in profiling else profiling[k] + y
-                
+
                 # clip gradient by max/norm/nan
                 train_utils.clip_gradients(model, accelerator, config)
                 optimizer.step()
@@ -292,7 +291,7 @@ def main(unused_argv):
                                 summary_writer.add_scalar(k, y*TIME_PRECISION, step) 
                             for k, y in function_profiling.items():
                                 summary_writer.add_scalar(k, y*TIME_PRECISION, step)
-                            
+
                         steps_per_sec = config.print_every / elapsed_time
                         rays_per_sec = config.batch_size * steps_per_sec
 

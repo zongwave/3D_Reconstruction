@@ -23,11 +23,11 @@ class BaseBackend(metaclass=abc.ABCMeta):
 
     def __init__(self):
         backend_name = self._get_backend_name()
-        self.funcs = Funcs(self._get_funcs(backend_name)) 
+        self.funcs = Funcs(self._get_funcs(backend_name))
 
         self.device = None
 
-    @abc.abstractmethod  
+    @abc.abstractmethod
     def synchronize(self):
         pass
 
@@ -42,8 +42,8 @@ class BaseBackend(metaclass=abc.ABCMeta):
             if not (str(name).startswith('__') and str(name).endswith('__')):
                 funcs.append(func)
         return funcs
-    
-    # @abc.abstractmethod 
+
+    # @abc.abstractmethod
     # def compile(self):
     #     # TODO:auto compile
     #     pass
@@ -60,7 +60,7 @@ class DPCPPBackend(BaseBackend):
         self.device=DeviceFactory.create_device(self.gpu_vendor)
 
 
-    def _get_backend_name(self):  
+    def _get_backend_name(self):
         try:
             backend_name = __import__('extensions.dpcpp._dpcpp_backend',fromlist=['extensions.dpcpp'])
         except ImportError:  
@@ -96,7 +96,7 @@ class CUDABackend(BaseBackend):
         self.device.synchronize()
 
 
-class BaseDevice(metaclass=abc.ABCMeta):    
+class BaseDevice(metaclass=abc.ABCMeta):
     @abc.abstractmethod 
     def synchronize(self):
         pass
@@ -121,7 +121,7 @@ class IntelDevice(BaseDevice):
 class NvidiaDevice(BaseDevice):
 
     def synchronize(self):
-        torch.cuda.synchronize() 
+        torch.cuda.synchronize()
 
     def get_generator(self):
         return None
