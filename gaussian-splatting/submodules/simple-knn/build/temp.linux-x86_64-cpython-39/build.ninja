@@ -1,0 +1,23 @@
+ninja_required_version = 1.3
+cxx = /home/gta/intel/oneapi/compiler/2024.0/bin/icpx
+ldxx = /home/gta/intel/oneapi/compiler/2024.0/bin/icpx
+
+cflags = -pthread -B /home/gta/anaconda3/envs/zipnerf/compiler_compat -Wno-unused-result -Wsign-compare -DNDEBUG -O2 -Wall -fPIC -O2 -isystem /home/gta/anaconda3/envs/zipnerf/include -I/home/gta/anaconda3/envs/zipnerf/include -fPIC -O2 -isystem /home/gta/anaconda3/envs/zipnerf/include -fPIC -I/home/gta/anaconda3/envs/zipnerf/lib/python3.9/site-packages/torch/include -I/home/gta/anaconda3/envs/zipnerf/lib/python3.9/site-packages/torch/include/torch/csrc/api/include -I/home/gta/anaconda3/envs/zipnerf/lib/python3.9/site-packages/torch/include/TH -I/home/gta/intel/oneapi/compiler/2024.0/linux/include -I/home/gta/intel/oneapi/compiler/2024.0/linux/include/sycl -I/home/gta/intel/oneapi/mkl/2024.0/include -I/home/gta/intel/oneapi/dnnl/2024.0/include -I/home/gta/anaconda3/envs/zipnerf/lib/python3.9/site-packages/intel_extension_for_pytorch/include -I/home/gta/anaconda3/envs/zipnerf/include/python3.9 -c
+post_cflags = -DINTEL_GPU=1 -fsycl-targets=spir64_gen -Xclang -fdenormal-fp-math=ieee -Ofast -fsycl -DTORCH_API_INCLUDE_EXTENSION_H '-DPYBIND11_COMPILER_TYPE="_gcc"' '-DPYBIND11_STDLIB="_libstdcpp"' '-DPYBIND11_BUILD_ABI="_cxxabi1016"' -DTORCH_EXTENSION_NAME=_C -D_GLIBCXX_USE_CXX11_ABI=1 -std=c++17
+ldflags = 
+
+rule compile
+  command = $cxx -MMD -MF $out.d $cflags -c $in -o $out $post_cflags
+  depfile = $out.d
+  deps = gcc
+
+
+
+build /home/gta/jianyu/temp/3D_Reconstruction/gaussian-splatting/submodules/simple-knn/build/temp.linux-x86_64-cpython-39/ext.o: compile /home/gta/jianyu/temp/3D_Reconstruction/gaussian-splatting/submodules/simple-knn/ext.cpp
+build /home/gta/jianyu/temp/3D_Reconstruction/gaussian-splatting/submodules/simple-knn/build/temp.linux-x86_64-cpython-39/simple_knn.dp.o: compile /home/gta/jianyu/temp/3D_Reconstruction/gaussian-splatting/submodules/simple-knn/simple_knn.dp.cpp
+build /home/gta/jianyu/temp/3D_Reconstruction/gaussian-splatting/submodules/simple-knn/build/temp.linux-x86_64-cpython-39/spatial.dp.o: compile /home/gta/jianyu/temp/3D_Reconstruction/gaussian-splatting/submodules/simple-knn/spatial.dp.cpp
+
+
+
+
+

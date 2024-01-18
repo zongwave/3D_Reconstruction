@@ -1,0 +1,1 @@
+Namespace(sh_degree=3, source_path='/home/gta/jianyu/3D_Reconstruction/gaussian-splatting/data/360_v2/garden', model_path='./output/64f35c60-3', images='images', resolution=-1, white_background=False, data_device='cpu', eval=False)

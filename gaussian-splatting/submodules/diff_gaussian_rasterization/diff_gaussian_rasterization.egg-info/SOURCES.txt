@@ -1,0 +1,13 @@
+LICENSE.md
+README.md
+ext.dp.cpp
+rasterize_points.dp.cpp
+setup.py
+cuda_rasterizer/backward.dp.cpp
+cuda_rasterizer/forward.dp.cpp
+cuda_rasterizer/rasterizer_impl.dp.cpp
+diff_gaussian_rasterization/__init__.py
+diff_gaussian_rasterization.egg-info/PKG-INFO
+diff_gaussian_rasterization.egg-info/SOURCES.txt
+diff_gaussian_rasterization.egg-info/dependency_links.txt
+diff_gaussian_rasterization.egg-info/top_level.txt

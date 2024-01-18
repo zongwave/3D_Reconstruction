@@ -57,9 +57,9 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
     first_iter += 1
     for iteration in range(first_iter, opt.iterations + 1):        
         print(f"**************************************************** iteration == {iteration} ***************************************************************")
-        if iteration == 2 and False:
+        if iteration == 4:
             import sys
-            print("exit at iteration == 3")
+            print(f"exit at iteration == {iteration}")
             sys.exit()
 
         if network_gui.conn == None:
