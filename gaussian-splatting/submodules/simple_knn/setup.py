@@ -12,7 +12,11 @@
 from setuptools import setup
 import os
 
-sycl_backend = True
+try:
+    import intel_extension_for_pytorch
+    sycl_backend = True
+except ModuleNotFoundError:
+    sycl_backend = False
 
 if not sycl_backend:
     from torch.utils.cpp_extension import CUDAExtension, BuildExtension
