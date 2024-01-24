@@ -51,7 +51,7 @@ namespace SH_COEFF
 
 __dpct_inline__ float ndc2Pix(float v, int S)
 {
-	return ((v + 1.0) * S - 1.0) * 0.5;
+	return ((v + 1.0f) * S - 1.0f) * 0.5f;
 }
 
 __dpct_inline__ void getRect(const sycl::float2 p, int max_radius,
