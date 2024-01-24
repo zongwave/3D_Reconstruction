@@ -525,8 +525,8 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
 
 	// Gradient of pixel coordinate w.r.t. normalized 
 	// screen-space viewport corrdinates (-1 to 1)
-	const float ddelx_dx = 0.5 * W;
-	const float ddely_dy = 0.5 * H;
+	const float ddelx_dx = 0.5f * W;
+	const float ddely_dy = 0.5f * H;
 
 	// Traverse all Gaussians
 	for (int i = 0; i < rounds; i++, toDo -= BLOCK_SIZE)
