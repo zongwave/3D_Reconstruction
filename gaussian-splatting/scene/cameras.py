@@ -36,7 +36,7 @@ class Camera(nn.Module):
             #TODO: add xpu support here
             print(e)
             print(f"[Warning] Custom device {data_device} failed, fallback to default cuda device" )
-            self.data_device = torch.device("cuda")
+            self.data_device = torch.device(get_default_device())
 
         self.original_image = image.clamp(0.0, 1.0).to(self.data_device)
         self.image_width = self.original_image.shape[2]

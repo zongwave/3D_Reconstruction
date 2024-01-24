@@ -12,6 +12,7 @@
 from argparse import ArgumentParser, Namespace
 import sys
 import os
+from utils.general_utils import get_default_device
 
 class GroupParams:
     pass
@@ -52,7 +53,7 @@ class ModelParams(ParamGroup):
         self._images = "images"
         self._resolution = -1
         self._white_background = False
-        self.data_device = "cuda"
+        self.data_device = get_default_device() 
         self.eval = False
         super().__init__(parser, "Loading Parameters", sentinel)
 

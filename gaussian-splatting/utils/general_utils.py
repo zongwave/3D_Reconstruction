@@ -14,20 +14,23 @@ import sys
 from datetime import datetime
 import numpy as np
 import random
-import intel_extension_for_pytorch
 
 def get_default_device():
-    if torch.cuda.is_available():
-        return 'cuda'
-    elif torch.xpu.is_available():
+    try:
+        import intel_extension_for_pytorch
         return 'xpu'
+    except:
+        if torch.cuda.is_available():
+            return 'cuda'
     return 'cpu'
 
 def get_device_id():
-    if torch.cuda.is_available():
-        return 'cuda:0'
-    elif torch.xpu.is_available():
+    try:
+        import intel_extension_for_pytorch
         return 'xpu:0'
+    except:
+        if torch.cuda.is_available():
+            return 'cuda:0'
     return 'cpu'
 
 def empty_device_cache():
