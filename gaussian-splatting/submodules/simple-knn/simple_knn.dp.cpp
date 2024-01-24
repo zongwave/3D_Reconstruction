@@ -278,26 +278,27 @@ void SimpleKNN::knn(int P, sycl::float3 *points, float *meanDists)
         from the original code. Check that the allocated memory size in the
         migrated code is correct.
         */
-        sycl::float3 init = {0, 0, 0}, minn, maxx;
+        sycl::float3 init_minn = {FLT_MAX, FLT_MAX, FLT_MAX}, init_maxx={-FLT_MAX, -FLT_MAX, -FLT_MAX}, minn, maxx;
 
 	buffer<sycl::float3, 1> buf_points(points, P);
 	auto begin = oneapi::dpl::begin(buf_points);
 	auto end = oneapi::dpl::end(buf_points);
-#if 0 
+#if 1 
 	//TODO: figure out why oneapi::dpl::reduce doesn't work. WA with CPU involvement
 	//but test_std_reduce.cpp is working.
         minn = oneapi::dpl::reduce(
                       oneapi::dpl::execution::device_policy(q_ct1), points,
-                      points + P, init, CustomMin());
+                      points + P, init_minn, CustomMin());
 
         maxx = oneapi::dpl::reduce(
                       oneapi::dpl::execution::device_policy(q_ct1), points,
-                      points + P, init, CustomMax());
+                      points + P, init_maxx, CustomMax());
 	
 	std::cout << "minn: (" << minn.x() << "," << minn.y() << "," << minn.z() << ")" << std::endl;
 	std::cout << "maxx: (" << maxx.x() << "," << maxx.y() << "," << maxx.z() << ")" << std::endl;
-#endif
+#else
 	find_min_max(points, P, "points", minn, maxx, q_ct1);
+#endif
 
         dpct::device_vector<uint32_t> morton(P);
         dpct::device_vector<uint32_t> morton_sorted(P);
