@@ -25,7 +25,7 @@ distCUDA2(const torch::Tensor& points)
   auto float_opts = points.options().dtype(torch::kFloat32);
   torch::Tensor means = torch::full({P}, 0.0, float_opts);
 
-  SimpleKNN::knn(P, (sycl::float3 *)points.contiguous().data<float>(),
+  SimpleKNN::knn(P, (Float3 *)points.contiguous().data<float>(),
                  means.contiguous().data<float>());
 
   return means;

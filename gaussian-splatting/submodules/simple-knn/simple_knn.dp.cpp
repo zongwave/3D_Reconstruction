@@ -25,8 +25,8 @@ using namespace sycl;
 
 struct CustomMin
 {
-        __dpct_inline__ sycl::float3 operator()(const sycl::float3 &a,
-                                                const sycl::float3 &b) const {
+        __dpct_inline__ Float3 operator()(const Float3 &a,
+                                                const Float3 &b) const {
                 return {sycl::min(a.x(), b.x()), sycl::min(a.y(), b.y()),
                         sycl::min(a.z(), b.z())};
         }
@@ -34,8 +34,8 @@ struct CustomMin
 
 struct CustomMax
 {
-        __dpct_inline__ sycl::float3 operator()(const sycl::float3 &a,
-                                                const sycl::float3 &b) const {
+        __dpct_inline__ Float3 operator()(const Float3 &a,
+                                                const Float3 &b) const {
                 return {sycl::max(a.x(), b.x()), sycl::max(a.y(), b.y()),
                         sycl::max(a.z(), b.z())};
         }
@@ -49,18 +49,6 @@ uint32_t prepMorton(uint32_t x)
 	x = (x | (x << 2)) & 0x09249249;
 	return x;
 }
-
-struct Float3
-{
-        float val[3];
-
-        float x() const { return val[0]; }
-        float y() const { return val[1]; }
-        float z() const { return val[2]; }
-        float &x() { return val[0]; }
-        float &y() { return val[1]; }
-        float &z() { return val[2]; }
-};
 
 uint32_t coord2Morton(Float3 coord, sycl::float3 minn, sycl::float3 maxx)
 {
@@ -269,7 +257,7 @@ void boxMeanDist(uint32_t P, Float3 *points, uint32_t *indices,
 	dists[indices[idx]] = (best[0] + best[1] + best[2]) / 3.0f;
 }
 
-void SimpleKNN::knn(int P, sycl::float3 *points, float *meanDists)
+void SimpleKNN::knn(int P, Float3 *points, float *meanDists)
 {
         dpct::device_ext &dev_ct1 = dpct::get_current_device();
         sycl::queue &q_ct1 = dev_ct1.in_order_queue();
@@ -278,9 +266,10 @@ void SimpleKNN::knn(int P, sycl::float3 *points, float *meanDists)
         from the original code. Check that the allocated memory size in the
         migrated code is correct.
         */
-        sycl::float3 init_minn = {FLT_MAX, FLT_MAX, FLT_MAX}, init_maxx={-FLT_MAX, -FLT_MAX, -FLT_MAX}, minn, maxx;
+        Float3 init_minn = {FLT_MAX, FLT_MAX, FLT_MAX}, init_maxx={-FLT_MAX, -FLT_MAX, -FLT_MAX};
+        sycl::float3 minn, maxx;
 
-	buffer<sycl::float3, 1> buf_points(points, P);
+	buffer<Float3, 1> buf_points(points, P);
 	auto begin = oneapi::dpl::begin(buf_points);
 	auto end = oneapi::dpl::end(buf_points);
 #if 1 
@@ -310,7 +299,7 @@ void SimpleKNN::knn(int P, sycl::float3 *points, float *meanDists)
                                           sycl::range<3>(1, 1, 256),
                                       sycl::range<3>(1, 1, 256)),
                     [=](sycl::nd_item<3> item_ct1) {
-                            coord2Morton(P, (Float3 *)points, minn, maxx,
+                            coord2Morton(P, points, minn, maxx,
                                          morton_data_get_ct4, item_ct1);
                     });
         });
@@ -350,7 +339,7 @@ void SimpleKNN::knn(int P, sycl::float3 *points, float *meanDists)
                                           sycl::range<3>(1, 1, BOX_SIZE),
                                       sycl::range<3>(1, 1, BOX_SIZE)),
                     [=](sycl::nd_item<3> item_ct1) {
-                            boxMinMax(P, (Float3 *)points, indices_sorted_data_get_ct2,
+                            boxMinMax(P, points, indices_sorted_data_get_ct2,
                                       boxes_data_get_ct3, item_ct1,
                                       redResult_acc_ct1.get_pointer());
                     });
@@ -371,7 +360,7 @@ void SimpleKNN::knn(int P, sycl::float3 *points, float *meanDists)
                                           sycl::range<3>(1, 1, BOX_SIZE),
                                       sycl::range<3>(1, 1, BOX_SIZE)),
                     [=](sycl::nd_item<3> item_ct1) {
-                            boxMeanDist(P, (Float3 *)points, indices_sorted_data_get_ct2,
+                            boxMeanDist(P, points, indices_sorted_data_get_ct2,
                                         boxes_data_get_ct3, meanDists, item_ct1);
                     });
         });
