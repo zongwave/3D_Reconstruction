@@ -134,14 +134,6 @@ class GaussianModel:
 
         print("Number of points at initialisation : ", fused_point_cloud.shape[0])
 
-        val1 = torch.from_numpy(np.asarray(pcd.points))
-        val2 = val1.float().to(self.device)
-        val3 = distCUDA2(val2)
-        val4 = torch.clamp_min(val3, 0.0000001)
-
-        #import ipdb
-        #ipdb.set_trace()
-
         dist2 = torch.clamp_min(distCUDA2(torch.from_numpy(np.asarray(pcd.points)).float().to(self.device)), 0.0000001)
         scales = torch.log(torch.sqrt(dist2))[...,None].repeat(1, 3)
         rots = torch.zeros((fused_point_cloud.shape[0], 4), device=self.device)
