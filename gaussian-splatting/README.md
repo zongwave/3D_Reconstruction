@@ -190,13 +190,45 @@ python train.py -s <path to COLMAP or NeRF Synthetic dataset>
   Influence of SSIM on total loss from 0 to 1, ```0.2``` by default. 
   #### --percent_dense
   Percentage of scene extent (0--1) a point must exceed to be forcibly densified, ```0.01``` by default.
-
 </details>
 <br>
 
 Note that similar to MipNeRF360, we target images at resolutions in the 1-1.6K pixel range. For convenience, arbitrary-size inputs can be passed and will be automatically resized if their width exceeds 1600 pixels. We recommend to keep this behavior, but you may force training to use your higher-resolution images by setting ```-r 1```.
 
 The MipNeRF360 scenes are hosted by the paper authors [here](https://jonbarron.info/mipnerf360/). You can find our SfM data sets for Tanks&Temples and Deep Blending [here](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/datasets/input/tandt_db.zip). If you do not provide an output model directory (```-m```), trained models are written to folders with randomized unique names inside the ```output``` directory. At this point, the trained models may be viewed with the real-time viewer (see further below).
+
+### Profiling
+
+For performance metrics collection PyTorch profiler is used.  To run collection pass non zero value to ```--profiler_active``` argument. 
+
+```shell
+python train.py --profiler_active 150
+```
+The profiler will skip the first `skip_first` steps of training cycle, then wait for `wait` steps, then do the warmup for the next `warmup` steps, then do the active recording for the next `active` steps and then repeat the cycle starting with `wait` steps. The optional number of cycles is specified with the `repeat` parameter, the zero value means that the cycles will continue until the profiling is finished. For every cycle 3 files will be generated:
+- ```*.pt.trace.json``` - performance trace, can be reviewed with ```chrome://tracing```
+- ```*.pt.cpu.txt``` - profile with hotspots ordered by CPU activity.
+- ```*.pt.xpu.txt``` or ```*.pt.cuda.txt``` - profile with hotspots ordered by XPU/CUDA-device activity.
+Body of each file will be named with nanoseconds time stamp to avoid traces overwriting.
+<details>
+<summary><span style="font-weight: bold;">Command Line Arguments for profile control</span></summary>
+  
+  #### --profiler_skip_first
+  Number of iteration to skip before profiler will start working with the first cycle, ```0``` by default.
+  #### --profiler_wait
+  Number of iterations in cycle to skip before profiler will start working, ```0``` by default.
+  #### --profiler_warmup
+  Number of iterations in cycle in which profiler will work but not record data, ```0``` by default.
+  #### --profiler_active
+  Number of iterations in cycle in which profiler will record data, ```0``` by default. 
+  #### --profiler_repeat
+  Number of cycles to perform for profiler, ```1``` by default. The zero value means that the cycles will continue until the profiling is finished.
+  #### --profiler_result_dir
+  Path to storage profiler output data, ```./``` by default.
+
+
+</details>
+<br>
+
 
 ### Evaluation
 By default, the trained models use all available images in the dataset. To train them while withholding a test set for evaluation, use the ```--eval``` flag. This way, you can render training/test sets and produce error metrics as follows:

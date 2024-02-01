@@ -11,6 +11,7 @@
 
 import os
 import torch
+from torch.profiler import profile, record_function, ProfilerActivity, schedule
 from random import randint
 from utils.loss_utils import l1_loss, ssim
 from gaussian_renderer import render, network_gui
@@ -29,7 +30,39 @@ try:
 except ImportError:
     TENSORBOARD_FOUND = False
 
-def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoint_iterations, checkpoint, debug_from):
+
+def trace_handler(dir_name: str):
+    import socket
+    import time
+
+    def handler_fn(prf) -> None:
+        if not os.path.isdir(dir_name):
+            try:
+                os.makedirs(dir_name, exist_ok=True)
+            except Exception as e:
+                raise RuntimeError("Can't create directory: " + dir_name) from e
+
+        # Use nanosecond here to avoid naming clash when exporting the trace
+        time_tag = time.time_ns()
+        trace_name = f"{time_tag}.pt.trace.json"
+        prf.export_chrome_trace(os.path.join(dir_name, trace_name))
+
+        cpu_file_name = f"{time_tag}.pt.cpu.txt"
+        with open(os.path.join(dir_name, cpu_file_name), 'w') as sys.stdout:
+            print(prf.key_averages().table(sort_by="cpu_time_total"))
+
+        if get_default_device() == "cuda":
+            cuda_file_name = f"{time_tag}.pt.cuda.txt"
+            with open(os.path.join(dir_name, cuda_file_name), 'w') as sys.stdout:
+                print(prf.key_averages().table(sort_by="cuda_time_total"))
+        elif get_default_device() == "xpu":
+            xpu_file_name = f"{time_tag}.pt.xpu.txt"
+            with open(os.path.join(dir_name, xpu_file_name), 'w') as sys.stdout:
+                print(prf.key_averages().table(sort_by="xpu_time_total"))
+
+    return handler_fn
+
+def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoint_iterations, checkpoint, debug_from, profiler_skip_first, profiler_wait, profiler_warmup, profiler_active, profiler_repeat, profiler_result_dir):
     first_iter = 0
     tb_writer = prepare_output_and_logger(dataset)
     gaussians = GaussianModel(dataset.sh_degree)
@@ -44,106 +77,131 @@ def training(dataset, opt, pipe, testing_iterations, saving_iterations, checkpoi
 
     iter_start = None
     iter_end = None
+
     if get_default_device() == "cuda":
         iter_start = torch.cuda.Event(enable_timing = True)
         iter_end = torch.cuda.Event(enable_timing = True)
+        profile_activities = [ProfilerActivity.CPU, ProfilerActivity.CUDA]
     elif get_default_device() == "xpu":
         iter_start = torch.xpu.Event(enable_timing = True)
         iter_end = torch.xpu.Event(enable_timing = True)
+        profile_activities = [ProfilerActivity.CPU, ProfilerActivity.XPU]
 
     viewpoint_stack = None
     ema_loss_for_log = 0.0
     progress_bar = tqdm(range(first_iter, opt.iterations), desc="Training progress")
     first_iter += 1
-    for iteration in range(first_iter, opt.iterations + 1):        
-        if iteration == 4 and False:
-            import sys
-            print(f"exit at iteration == {iteration}")
-            sys.exit()
 
-        if network_gui.conn == None:
-            network_gui.try_connect()
-        while network_gui.conn != None:
-            try:
-                net_image_bytes = None
-                custom_cam, do_training, pipe.convert_SHs_python, pipe.compute_cov3D_python, keep_alive, scaling_modifer = network_gui.receive()
-                if custom_cam != None:
-                    net_image = render(custom_cam, gaussians, pipe, background, scaling_modifer)["render"]
-                    net_image_bytes = memoryview((torch.clamp(net_image, min=0, max=1.0) * 255).byte().permute(1, 2, 0).contiguous().cpu().numpy())
-                network_gui.send(net_image_bytes, dataset.source_path)
-                if do_training and ((iteration < int(opt.iterations)) or not keep_alive):
-                    break
-            except Exception as e:
-                network_gui.conn = None
+    with profile(
+            activities=profile_activities,
+            schedule=torch.profiler.schedule(
+                skip_first=profiler_skip_first,
+                wait=profiler_wait,
+                warmup=profiler_warmup,
+                active=profiler_active,
+                repeat=profiler_repeat),
+            on_trace_ready=trace_handler(profiler_result_dir),
+            record_shapes=True
+    ) if (profiler_active != 0) else nullcontext() as prf:
+        for iteration in range(first_iter, opt.iterations + 1):
+            if iteration == 4 and False:
+                import sys
+                print(f"exit at iteration == {iteration}")
+                sys.exit()
 
-        iter_start.record()
+            if network_gui.conn == None:
+                network_gui.try_connect()
+            while network_gui.conn != None:
+                try:
+                    net_image_bytes = None
+                    custom_cam, do_training, pipe.convert_SHs_python, pipe.compute_cov3D_python, keep_alive, scaling_modifer = network_gui.receive()
+                    if custom_cam != None:
+                        net_image = render(custom_cam, gaussians, pipe, background, scaling_modifer)["render"]
+                        net_image_bytes = memoryview((torch.clamp(net_image, min=0, max=1.0) * 255).byte().permute(1, 2,
+                                                                                                                   0).contiguous().cpu().numpy())
+                    network_gui.send(net_image_bytes, dataset.source_path)
+                    if do_training and ((iteration < int(opt.iterations)) or not keep_alive):
+                        break
+                except Exception as e:
+                    network_gui.conn = None
 
-        gaussians.update_learning_rate(iteration)
+            iter_start.record()
 
-        # Every 1000 its we increase the levels of SH up to a maximum degree
-        if iteration % 1000 == 0:
-            gaussians.oneupSHdegree()
+            gaussians.update_learning_rate(iteration)
 
-        # Pick a random Camera
-        if not viewpoint_stack:
-            viewpoint_stack = scene.getTrainCameras().copy()
-        viewpoint_cam = viewpoint_stack.pop(randint(0, len(viewpoint_stack)-1))
+            # Every 1000 its we increase the levels of SH up to a maximum degree
+            if iteration % 1000 == 0:
+                gaussians.oneupSHdegree()
 
-        # Render
-        if (iteration - 1) == debug_from:
-            pipe.debug = True
+            # Pick a random Camera
+            if not viewpoint_stack:
+                viewpoint_stack = scene.getTrainCameras().copy()
+            viewpoint_cam = viewpoint_stack.pop(randint(0, len(viewpoint_stack) - 1))
 
-        bg = torch.rand((3), device=get_default_device()) if opt.random_background else background
+            # Render
+            if (iteration - 1) == debug_from:
+                pipe.debug = True
 
-        render_pkg = render(viewpoint_cam, gaussians, pipe, bg)
-        image, viewspace_point_tensor, visibility_filter, radii = render_pkg["render"], render_pkg["viewspace_points"], render_pkg["visibility_filter"], render_pkg["radii"]
+            bg = torch.rand((3), device=get_default_device()) if opt.random_background else background
 
-        # Loss
-        #import ipdb
-        #ipdb.set_trace()
-        gt_image = viewpoint_cam.original_image.to(get_default_device())
-        Ll1 = l1_loss(image, gt_image)
-        loss = (1.0 - opt.lambda_dssim) * Ll1 + opt.lambda_dssim * (1.0 - ssim(image, gt_image))
-        loss.backward()
+            render_pkg = render(viewpoint_cam, gaussians, pipe, bg)
+            image, viewspace_point_tensor, visibility_filter, radii = render_pkg["render"], render_pkg[
+                "viewspace_points"], render_pkg["visibility_filter"], render_pkg["radii"]
 
-        iter_end.record()
+            # Loss
+            # import ipdb
+            # ipdb.set_trace()
+            gt_image = viewpoint_cam.original_image.to(get_default_device())
+            Ll1 = l1_loss(image, gt_image)
+            loss = (1.0 - opt.lambda_dssim) * Ll1 + opt.lambda_dssim * (1.0 - ssim(image, gt_image))
+            loss.backward()
 
-        with torch.no_grad():
-            # Progress bar
-            ema_loss_for_log = 0.4 * loss.item() + 0.6 * ema_loss_for_log
-            if iteration % 10 == 0:
-                progress_bar.set_postfix({"Loss": f"{ema_loss_for_log:.{7}f}"})
-                progress_bar.update(10)
-            if iteration == opt.iterations:
-                progress_bar.close()
+            iter_end.record()
 
-            # Log and save
-            training_report(tb_writer, iteration, Ll1, loss, l1_loss, iter_start.elapsed_time(iter_end), testing_iterations, scene, render, (pipe, background))
-            if (iteration in saving_iterations):
-                print("\n[ITER {}] Saving Gaussians".format(iteration))
-                scene.save(iteration)
+            with torch.no_grad():
+                # Progress bar
+                ema_loss_for_log = 0.4 * loss.item() + 0.6 * ema_loss_for_log
+                if iteration % 10 == 0:
+                    progress_bar.set_postfix({"Loss": f"{ema_loss_for_log:.{7}f}"})
+                    progress_bar.update(10)
+                if iteration == opt.iterations:
+                    progress_bar.close()
 
-            # Densification
-            if iteration < opt.densify_until_iter:
-                # Keep track of max radii in image-space for pruning
-                gaussians.max_radii2D[visibility_filter] = torch.max(gaussians.max_radii2D[visibility_filter], radii[visibility_filter])
-                gaussians.add_densification_stats(viewspace_point_tensor, visibility_filter)
+                # Log and save
+                training_report(tb_writer, iteration, Ll1, loss, l1_loss, iter_start.elapsed_time(iter_end),
+                                testing_iterations, scene, render, (pipe, background))
+                if (iteration in saving_iterations):
+                    print("\n[ITER {}] Saving Gaussians".format(iteration))
+                    scene.save(iteration)
 
-                if iteration > opt.densify_from_iter and iteration % opt.densification_interval == 0:
-                    size_threshold = 20 if iteration > opt.opacity_reset_interval else None
-                    gaussians.densify_and_prune(opt.densify_grad_threshold, 0.005, scene.cameras_extent, size_threshold)
-                
-                if iteration % opt.opacity_reset_interval == 0 or (dataset.white_background and iteration == opt.densify_from_iter):
-                    gaussians.reset_opacity()
+                # Densification
+                if iteration < opt.densify_until_iter:
+                    # Keep track of max radii in image-space for pruning
+                    gaussians.max_radii2D[visibility_filter] = torch.max(gaussians.max_radii2D[visibility_filter],
+                                                                         radii[visibility_filter])
+                    gaussians.add_densification_stats(viewspace_point_tensor, visibility_filter)
 
-            # Optimizer step
-            if iteration < opt.iterations:
-                gaussians.optimizer.step()
-                gaussians.optimizer.zero_grad(set_to_none = True)
+                    if iteration > opt.densify_from_iter and iteration % opt.densification_interval == 0:
+                        size_threshold = 20 if iteration > opt.opacity_reset_interval else None
+                        gaussians.densify_and_prune(opt.densify_grad_threshold, 0.005, scene.cameras_extent,
+                                                    size_threshold)
 
-            if (iteration in checkpoint_iterations):
-                print("\n[ITER {}] Saving Checkpoint".format(iteration))
-                torch.save((gaussians.capture(), iteration), scene.model_path + "/chkpnt" + str(iteration) + ".pth")
+                    if iteration % opt.opacity_reset_interval == 0 or (
+                            dataset.white_background and iteration == opt.densify_from_iter):
+                        gaussians.reset_opacity()
+
+                # Optimizer step
+                if iteration < opt.iterations:
+                    gaussians.optimizer.step()
+                    gaussians.optimizer.zero_grad(set_to_none=True)
+
+                if (iteration in checkpoint_iterations):
+                    print("\n[ITER {}] Saving Checkpoint".format(iteration))
+                    torch.save((gaussians.capture(), iteration), scene.model_path + "/chkpnt" + str(iteration) + ".pth")
+
+                if profiler_active != 0:
+                    prf.step()
+
 
 def prepare_output_and_logger(args):    
     if not args.model_path:
@@ -220,6 +278,12 @@ if __name__ == "__main__":
     parser.add_argument("--quiet", action="store_true")
     parser.add_argument("--checkpoint_iterations", nargs="+", type=int, default=[])
     parser.add_argument("--start_checkpoint", type=str, default = None)
+    parser.add_argument("--profiler_skip_first", type=int, default=0)
+    parser.add_argument("--profiler_wait", type=int, default=0)
+    parser.add_argument("--profiler_warmup", type=int, default=0)
+    parser.add_argument("--profiler_active", type=int, default=0)
+    parser.add_argument("--profiler_repeat", type=int, default=1)
+    parser.add_argument("--profiler_result_dir", type=str, default="./")
     args = parser.parse_args(sys.argv[1:])
     args.save_iterations.append(args.iterations)
     
@@ -231,7 +295,7 @@ if __name__ == "__main__":
     # Start GUI server, configure and run training
     network_gui.init(args.ip, args.port)
     torch.autograd.set_detect_anomaly(args.detect_anomaly)
-    training(lp.extract(args), op.extract(args), pp.extract(args), args.test_iterations, args.save_iterations, args.checkpoint_iterations, args.start_checkpoint, args.debug_from)
+    training(lp.extract(args), op.extract(args), pp.extract(args), args.test_iterations, args.save_iterations, args.checkpoint_iterations, args.start_checkpoint, args.debug_from, args.profiler_skip_first, args.profiler_wait, args.profiler_warmup, args.profiler_active, args.profiler_repeat, args.profiler_result_dir)
 
     # All done
     print("\nTraining complete.")
