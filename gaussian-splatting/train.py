@@ -11,6 +11,7 @@
 
 import os
 import torch
+from contextlib import nullcontext
 from torch.profiler import profile, record_function, ProfilerActivity, schedule
 from random import randint
 from utils.loss_utils import l1_loss, ssim
