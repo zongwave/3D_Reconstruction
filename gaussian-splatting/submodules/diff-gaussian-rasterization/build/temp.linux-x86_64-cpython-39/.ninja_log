@@ -1,6 +1,0 @@
-# ninja log v5
-0	7091	1705582856774588844	/home/gta/jianyu/temp/3D_Reconstruction/gaussian-splatting/submodules/diff-gaussian-rasterization/build/temp.linux-x86_64-cpython-39/cuda_rasterizer/backward.dp.o	b97adc9ba1caebd9
-0	7106	1705582856786589034	/home/gta/jianyu/temp/3D_Reconstruction/gaussian-splatting/submodules/diff-gaussian-rasterization/build/temp.linux-x86_64-cpython-39/cuda_rasterizer/forward.dp.o	42956a8240e1378f
-0	24775	1705582874446864642	/home/gta/jianyu/temp/3D_Reconstruction/gaussian-splatting/submodules/diff-gaussian-rasterization/build/temp.linux-x86_64-cpython-39/ext.o	ed52de151fd084d6
-1	25497	1705582875170875829	/home/gta/jianyu/temp/3D_Reconstruction/gaussian-splatting/submodules/diff-gaussian-rasterization/build/temp.linux-x86_64-cpython-39/rasterize_points.dp.o	1a161f739441e686
-0	65229	1705582914907479564	/home/gta/jianyu/temp/3D_Reconstruction/gaussian-splatting/submodules/diff-gaussian-rasterization/build/temp.linux-x86_64-cpython-39/cuda_rasterizer/rasterizer_impl.dp.o	3a61cd583358dcb2

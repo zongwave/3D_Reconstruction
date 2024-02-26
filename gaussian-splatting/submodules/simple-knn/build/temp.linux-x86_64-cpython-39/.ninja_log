@@ -1,7 +1,0 @@
-# ninja log v5
-0	22255	1705581230621411407	/home/gta/jianyu/3D_Reconstruction/gaussian-splatting/submodules/simple-knn/build/temp.linux-x86_64-cpython-39/ext.o	18d4cd86cd609ec1
-1	23674	1705581232041438368	/home/gta/jianyu/3D_Reconstruction/gaussian-splatting/submodules/simple-knn/build/temp.linux-x86_64-cpython-39/spatial.dp.o	123cf82652760345
-0	46266	1705581254637867414	/home/gta/jianyu/3D_Reconstruction/gaussian-splatting/submodules/simple-knn/build/temp.linux-x86_64-cpython-39/simple_knn.dp.o	296867b0766d3a31
-4	22451	1705583001080943675	/home/gta/jianyu/temp/3D_Reconstruction/gaussian-splatting/submodules/simple-knn/build/temp.linux-x86_64-cpython-39/ext.o	2c6bf337927a5cca
-5	23733	1705583002360971760	/home/gta/jianyu/temp/3D_Reconstruction/gaussian-splatting/submodules/simple-knn/build/temp.linux-x86_64-cpython-39/spatial.dp.o	b1c2053d540056a0
-4	45908	1705583024545446061	/home/gta/jianyu/temp/3D_Reconstruction/gaussian-splatting/submodules/simple-knn/build/temp.linux-x86_64-cpython-39/simple_knn.dp.o	b2a4df8b37fcfd6d
