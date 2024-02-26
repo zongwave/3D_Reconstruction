@@ -433,7 +433,7 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
 	}
 }
 
-void FORWARD::render(const sycl::range<3> grid, sycl::range<3> block,
+void FORWARD::render(sycl::queue & q_ct1, const sycl::range<3> grid, sycl::range<3> block,
                      const sycl::uint2 *ranges, const uint32_t *point_list,
                      int W, int H, const sycl::float2 *means2D,
                      const float *colors, const sycl::float4 *conic_opacity,
@@ -445,7 +445,7 @@ void FORWARD::render(const sycl::range<3> grid, sycl::range<3> block,
         the limit. To get the device limit, query
         info::device::max_work_group_size. Adjust the work-group size if needed.
         */
-        dpct::get_in_order_queue().submit([&](sycl::handler &cgh) {
+        q_ct1.submit([&](sycl::handler &cgh) {
                 /*
                 DPCT1101:25: 'BLOCK_SIZE' expression was replaced with a value.
                 Modify the code to use the original expression, provided in
@@ -484,6 +484,7 @@ void FORWARD::render(const sycl::range<3> grid, sycl::range<3> block,
 }
 
 void FORWARD::preprocess(
+    sycl::queue &q_ct1,
     int P, int D, int M, const float *means3D, const glm::vec3 *scales,
     const float scale_modifier, const glm::vec4 *rotations,
     const float *opacities, const float *shs, bool *clamped,
@@ -495,7 +496,7 @@ void FORWARD::preprocess(
     const sycl::range<3> grid, uint32_t *tiles_touched, bool prefiltered)
 {
 
-        dpct::get_in_order_queue().submit([&](sycl::handler &cgh) {
+        q_ct1.submit([&](sycl::handler &cgh) {
                 sycl::stream stream_ct1(64 * 1024, 80, cgh);
 
 

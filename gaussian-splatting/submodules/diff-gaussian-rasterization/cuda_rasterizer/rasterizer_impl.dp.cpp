@@ -26,7 +26,16 @@
 #include "backward.dp.h"
 #include <dpct/dpl_utils.hpp>
 
+#include <ipex.h>
 
+static auto &get_c10_queue()
+{
+	auto device_type = c10::DeviceType::XPU;
+	c10::impl::VirtualGuardImpl impl(device_type);
+	c10::Stream c10_stream = impl.getStream(c10::Device(device_type));
+	auto& queue = xpu::get_queue_from_stream(c10_stream);
+	return queue;
+}
 
 // Helper function to find the next-highest bit of the MSB
 // on the CPU.
@@ -157,7 +166,7 @@ void CudaRasterizer::Rasterizer::markVisible(
 	float* projmatrix,
 	bool* present)
 {
-        dpct::get_in_order_queue().submit([&](sycl::handler &cgh) {
+        get_c10_queue().submit([&](sycl::handler &cgh) {
                 sycl::stream stream_ct1(64 * 1024, 80, cgh);
 
                 cgh.parallel_for(
@@ -168,14 +177,11 @@ void CudaRasterizer::Rasterizer::markVisible(
                             checkFrustum(P, means3D, viewmatrix, projmatrix,
                                          present, stream_ct1, item_ct1);
                     });
-        });
+        }).wait();
 }
 
 CudaRasterizer::GeometryState CudaRasterizer::GeometryState::fromChunk(char*& chunk, size_t P)
 {
-	dpct::device_ext &dev_ct1 = dpct::get_current_device();
-	sycl::queue &q_ct1 = dev_ct1.in_order_queue();
-
 	GeometryState geom;
 	obtain(chunk, geom.depths, P, 128);
 	obtain(chunk, geom.clamped, P * 3, 128);
@@ -200,9 +206,6 @@ CudaRasterizer::ImageState CudaRasterizer::ImageState::fromChunk(char*& chunk, s
 
 CudaRasterizer::BinningState CudaRasterizer::BinningState::fromChunk(char*& chunk, size_t P)
 {
-	dpct::device_ext &dev_ct1 = dpct::get_current_device();
-	sycl::queue &q_ct1 = dev_ct1.in_order_queue();
-
 	BinningState binning;
 	obtain(chunk, binning.point_list, P, 128);
 	obtain(chunk, binning.point_list_unsorted, P, 128);
@@ -228,8 +231,7 @@ int CudaRasterizer::Rasterizer::forward(
     const float *projmatrix, const float *cam_pos, const float tan_fovx,
     float tan_fovy, const bool prefiltered, float *out_color, int *radii,
     bool debug) try {
- dpct::device_ext &dev_ct1 = dpct::get_current_device();
- sycl::queue &q_ct1 = dev_ct1.in_order_queue();
+ 	sycl::queue &q_ct1 = get_c10_queue();
         const float focal_y = height / (2.0f * tan_fovy);
 	const float focal_x = width / (2.0f * tan_fovx);
 
@@ -258,7 +260,7 @@ int CudaRasterizer::Rasterizer::forward(
 
 	// Run preprocessing per-Gaussian (transformation, bounding, conversion of SHs to RGB)
 	CHECK_CUDA(FORWARD::preprocess(
-		P, D, M,
+		q_ct1, P, D, M,
 		means3D,
 		(glm::vec3*)scales,
 		scale_modifier,
@@ -306,7 +308,6 @@ int CudaRasterizer::Rasterizer::forward(
 	BinningState binningState = BinningState::fromChunk(binning_chunkptr, num_rendered);
 
 	//TODO: release the wait, just for debug
-    	dpct::get_in_order_queue().wait();
 	// For each instance to be rendered, produce adequate [ tile | depth ] key 
 	// and corresponding dublicated Gaussian indices to be sorted
         q_ct1.parallel_for(
@@ -322,9 +323,6 @@ int CudaRasterizer::Rasterizer::forward(
             });
         CHECK_CUDA(, debug)
 
-	//TODO: release the wait, just for debug
-    	dpct::get_in_order_queue().wait();
-	
         int bit = getHigherMsb(tile_grid[2] * tile_grid[1]);
 
         // Sort complete list of (duplicated) Gaussian indices by keys
@@ -336,18 +334,12 @@ int CudaRasterizer::Rasterizer::forward(
                 binningState.point_list, num_rendered, false, 0, 32 + bit),
             debug)
 
-	//TODO: release the wait, just for debug
-    	dpct::get_in_order_queue().wait();
-
         CHECK_CUDA(
             q_ct1
                 .memset(imgState.ranges, 0,
                         tile_grid[2] * tile_grid[1] * sizeof(sycl::uint2))
                 .wait(),
             debug);
-
-	//TODO: release the wait, just for debug
-    	dpct::get_in_order_queue().wait();
 
         // Identify start and end of per-tile workloads in sorted list
 	if (num_rendered > 0)
@@ -364,14 +356,12 @@ int CudaRasterizer::Rasterizer::forward(
                     });
         CHECK_CUDA(, debug)
 
-	//TODO: release the wait, just for debug
-    	dpct::get_in_order_queue().wait();
-
 	// Let each tile blend its range of Gaussians independently in parallel
 	const float* feature_ptr = colors_precomp != nullptr ? colors_precomp : geomState.rgb;
 
 
 	CHECK_CUDA(FORWARD::render(
+		q_ct1,
 		tile_grid, block,
 		imgState.ranges,
 		binningState.point_list,
@@ -426,12 +416,11 @@ void CudaRasterizer::Rasterizer::backward(
 	// If we were given precomputed colors and not SHs, use them.
 	const float* color_ptr = (colors_precomp != nullptr) ? colors_precomp : geomState.rgb;
 
-       dpct::device_ext &dev_ct1 = dpct::get_current_device();
-       sycl::queue &q_ct1 = dev_ct1.in_order_queue();
+	sycl::queue &q_ct1 = get_c10_queue();
 
 	//finalT is accum_alpha
         CHECK_CUDA(BACKWARD::render(
-                       tile_grid, block, imgState.ranges,
+                       q_ct1, tile_grid, block, imgState.ranges,
                        binningState.point_list, width, height, background,
                        geomState.means2D, geomState.conic_opacity, color_ptr,
                        imgState.accum_alpha, imgState.n_contrib, dL_dpix,
@@ -444,7 +433,7 @@ void CudaRasterizer::Rasterizer::backward(
 	const float* cov3D_ptr = (cov3D_precomp != nullptr) ? cov3D_precomp : geomState.cov3D;
         CHECK_CUDA(
             BACKWARD::preprocess(
-                P, D, M, (sycl::float3 *)means3D, radii, shs, geomState.clamped,
+                q_ct1, P, D, M, (sycl::float3 *)means3D, radii, shs, geomState.clamped,
                 (glm::vec3 *)scales, (glm::vec4 *)rotations, scale_modifier,
                 cov3D_ptr, viewmatrix, projmatrix, focal_x, focal_y, tan_fovx,
                 tan_fovy, (glm::vec3 *)campos, (sycl::float3 *)dL_dmean2D,

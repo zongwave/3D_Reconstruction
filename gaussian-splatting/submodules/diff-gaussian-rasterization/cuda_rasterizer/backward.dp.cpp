@@ -663,6 +663,7 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
 }
 
 void BACKWARD::preprocess(
+    sycl::queue &q_ct1,
     int P, int D, int M, const sycl::float3 *means3D, const int *radii,
     const float *shs, const bool *clamped, const glm::vec3 *scales,
     const glm::vec4 *rotations, const float scale_modifier, const float *cov3Ds,
@@ -672,8 +673,6 @@ void BACKWARD::preprocess(
     const float *dL_dconic, glm::vec3 *dL_dmean3D, float *dL_dcolor,
     float *dL_dcov3D, float *dL_dsh, glm::vec3 *dL_dscale, glm::vec4 *dL_drot)
 {
- dpct::device_ext &dev_ct1 = dpct::get_current_device();
- sycl::queue &q_ct1 = dev_ct1.in_order_queue();
         // Propagate gradients for the path of 2D conic matrix computation. 
 	// Somewhat long, thus it is its own kernel rather than being part of 
 	// "preprocess". When done, loss gradient w.r.t. 3D means has been
@@ -709,7 +708,7 @@ void BACKWARD::preprocess(
         }).wait();
 }
 
-void BACKWARD::render(const sycl::range<3> grid, const sycl::range<3> block,
+void BACKWARD::render(sycl::queue &q_ct1, const sycl::range<3> grid, const sycl::range<3> block,
                       const sycl::uint2 *ranges, const uint32_t *point_list,
                       int W, int H, const float *bg_color,
                       const sycl::float2 *means2D,
@@ -724,7 +723,7 @@ void BACKWARD::render(const sycl::range<3> grid, const sycl::range<3> block,
         limit. To get the device limit, query info::device::max_work_group_size.
         Adjust the work-group size if needed.
         */
-        dpct::get_in_order_queue().submit([&](sycl::handler &cgh) {
+        q_ct1.submit([&](sycl::handler &cgh) {
                 /*
                 DPCT1101:28: 'BLOCK_SIZE' expression was replaced with a value.
                 Modify the code to use the original expression, provided in
@@ -764,5 +763,4 @@ void BACKWARD::render(const sycl::range<3> grid, const sycl::range<3> block,
                                 collected_colors_acc_ct1.get_pointer());
                     });
         }).wait();
-	dpct::get_in_order_queue().wait();
 }

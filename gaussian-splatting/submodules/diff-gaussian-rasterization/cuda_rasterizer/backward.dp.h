@@ -20,7 +20,7 @@
 
 namespace BACKWARD
 {
-        void render(const sycl::range<3> grid, sycl::range<3> block,
+        void render(sycl::queue &q_ct1, const sycl::range<3> grid, sycl::range<3> block,
                     const sycl::uint2 *ranges, const uint32_t *point_list,
                     int W, int H, const float *bg_color,
                     const sycl::float2 *means2D,
@@ -30,7 +30,7 @@ namespace BACKWARD
                     sycl::float4 *dL_dconic2D, float *dL_dopacity,
                     float *dL_dcolors);
 
-        void preprocess(int P, int D, int M, const sycl::float3 *means,
+        void preprocess(sycl::queue &q_ct1, int P, int D, int M, const sycl::float3 *means,
                         const int *radii, const float *shs, const bool *clamped,
                         const glm::vec3 *scales, const glm::vec4 *rotations,
                         const float scale_modifier, const float *cov3Ds,

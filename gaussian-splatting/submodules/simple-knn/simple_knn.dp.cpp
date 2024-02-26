@@ -19,6 +19,7 @@
 #include <dpct/dpl_utils.hpp>
 #include <cfloat>
 #include <cmath>
+#include <ipex.h>
 
 using namespace sycl;
 #include "simple_knn.h"
@@ -259,8 +260,14 @@ void boxMeanDist(uint32_t P, Float3 *points, uint32_t *indices,
 
 void SimpleKNN::knn(int P, Float3 *points, float *meanDists)
 {
-        dpct::device_ext &dev_ct1 = dpct::get_current_device();
-        sycl::queue &q_ct1 = dev_ct1.in_order_queue();
+        //dpct::device_ext &dev_ct1 = dpct::get_current_device();
+        //sycl::queue &q_ct1 = dev_ct1.in_order_queue();
+
+
+	auto device_type = c10::DeviceType::XPU;
+	c10::impl::VirtualGuardImpl impl(device_type);
+	c10::Stream c10_stream = impl.getStream(c10::Device(device_type));
+	auto& q_ct1 = xpu::get_queue_from_stream(c10_stream);
         /*
         DPCT1083:11: The size of float3 in the migrated code may be different
         from the original code. Check that the allocated memory size in the
@@ -302,7 +309,7 @@ void SimpleKNN::knn(int P, Float3 *points, float *meanDists)
                             coord2Morton(P, points, minn, maxx,
                                          morton_data_get_ct4, item_ct1);
                     });
-        });
+        }).wait();
 
         dpct::device_vector<uint32_t> indices(P);
         dpct::iota(oneapi::dpl::execution::make_device_policy(q_ct1),
@@ -363,5 +370,5 @@ void SimpleKNN::knn(int P, Float3 *points, float *meanDists)
                             boxMeanDist(P, points, indices_sorted_data_get_ct2,
                                         boxes_data_get_ct3, meanDists, item_ct1);
                     });
-        });
+        }).wait();
 }
