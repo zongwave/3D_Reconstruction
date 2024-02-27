@@ -21,7 +21,7 @@
 namespace FORWARD
 {
 	// Perform initial steps for each Gaussian prior to rasterization.
-        void preprocess(sycl::queue &q_ct1, int P, int D, int M, const float *orig_points,
+	sycl::event preprocess(sycl::queue &q_ct1, int P, int D, int M, const float *orig_points,
                         const glm::vec3 *scales, const float scale_modifier,
                         const glm::vec4 *rotations, const float *opacities,
                         const float *shs, bool *clamped,
@@ -36,7 +36,7 @@ namespace FORWARD
                         uint32_t *tiles_touched, bool prefiltered);
 
         // Main rasterization method.
-        void render(sycl::queue &q_ct1, const sycl::range<3> grid, sycl::range<3> block,
+	sycl::event render(sycl::queue &q_ct1, const sycl::range<3> grid, sycl::range<3> block,
                     const sycl::uint2 *ranges, const uint32_t *point_list,
                     int W, int H, const sycl::float2 *points_xy_image,
                     const float *features, const sycl::float4 *conic_opacity,

@@ -177,7 +177,7 @@ void CudaRasterizer::Rasterizer::markVisible(
                             checkFrustum(P, means3D, viewmatrix, projmatrix,
                                          present, stream_ct1, item_ct1);
                     });
-        }).wait();
+        });
 }
 
 CudaRasterizer::GeometryState CudaRasterizer::GeometryState::fromChunk(char*& chunk, size_t P)
@@ -259,7 +259,7 @@ int CudaRasterizer::Rasterizer::forward(
 	}
 
 	// Run preprocessing per-Gaussian (transformation, bounding, conversion of SHs to RGB)
-	CHECK_CUDA(FORWARD::preprocess(
+	auto e = FORWARD::preprocess(
 		q_ct1, P, D, M,
 		means3D,
 		(glm::vec3*)scales,
@@ -284,7 +284,7 @@ int CudaRasterizer::Rasterizer::forward(
 		tile_grid,
 		geomState.tiles_touched,
 		prefiltered
-	), debug)
+	);
 
 	// Compute prefix sum over full list of touched tile counts by Gaussians
 	// E.g., [2, 3, 0, 2, 1] -> [2, 5, 5, 7, 8]
@@ -360,7 +360,7 @@ int CudaRasterizer::Rasterizer::forward(
 	const float* feature_ptr = colors_precomp != nullptr ? colors_precomp : geomState.rgb;
 
 
-	CHECK_CUDA(FORWARD::render(
+	FORWARD::render(
 		q_ct1,
 		tile_grid, block,
 		imgState.ranges,
@@ -372,7 +372,7 @@ int CudaRasterizer::Rasterizer::forward(
 		imgState.accum_alpha,
 		imgState.n_contrib,
 		background,
-		out_color), debug)
+		out_color);
 	
 	return num_rendered;
 }

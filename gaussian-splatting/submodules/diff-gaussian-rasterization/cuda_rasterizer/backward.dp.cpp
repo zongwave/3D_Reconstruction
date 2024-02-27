@@ -533,12 +533,7 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
 	{
 		// Load auxiliary data into shared memory, start in the BACK
 		// and load them in revers order.
-                /*
-                DPCT1065:4: Consider replacing sycl::nd_item::barrier() with
-                sycl::nd_item::barrier(sycl::access::fence_space::local_space)
-                for better performance if there is no access to global memory.
-                */
-                item_ct1.barrier();
+                item_ct1.barrier(sycl::access::fence_space::local_space);
                 const int progress = i * BLOCK_SIZE + item_ct1.get_local_linear_id();
                 if (range.x() + progress < range.y())
                 {
@@ -554,12 +549,7 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
                                                      .get_local_linear_id()] =
                                     colors[coll_id * C + i];
                 }
-                /*
-                DPCT1065:5: Consider replacing sycl::nd_item::barrier() with
-                sycl::nd_item::barrier(sycl::access::fence_space::local_space)
-                for better performance if there is no access to global memory.
-                */
-                item_ct1.barrier();
+                item_ct1.barrier(sycl::access::fence_space::local_space);
 
                 // Iterate over Gaussians
                 for (int j = 0; !done && j < sycl::min(BLOCK_SIZE, toDo); j++)
