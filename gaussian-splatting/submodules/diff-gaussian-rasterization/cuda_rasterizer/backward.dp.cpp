@@ -179,10 +179,6 @@ void computeCov2DCUDA(int P, Float3 *means, const int *radii,
                       Float3 *dL_dmeans, float *dL_dcov,
 		      sycl::nd_item<3> &item_ct1)
 {
-        /*
-        DPCT1007:16: Migration of cooperative_groups::grid_group::thread_rank is
-        not supported.
-        */
 	auto idx = item_ct1.get_global_linear_id();
         if (idx >= P || !(radii[idx] > 0))
 		return;
@@ -409,11 +405,6 @@ void preprocessCUDA(int P, int D, int M, Float3 *means,
 		    sycl::nd_item<3> &item_ct1
 		    )
 {
-        /*
-        DPCT1007:17: Migration of cooperative_groups::grid_group::thread_rank is
-        not supported.
-        */
-        //auto idx = cg::this_grid().thread_rank();
 	auto idx = item_ct1.get_global_linear_id();
         if (idx >= P || !(radii[idx] > 0))
 		return;
@@ -708,31 +699,12 @@ void BACKWARD::render(sycl::queue &q_ct1, const sycl::range<3> grid, const sycl:
                       sycl::float4 *dL_dconic2D, float *dL_dopacity,
                       float *dL_dcolors)
 {
-        /*
-        DPCT1049:6: The work-group size passed to the SYCL kernel may exceed the
-        limit. To get the device limit, query info::device::max_work_group_size.
-        Adjust the work-group size if needed.
-        */
         q_ct1.submit([&](sycl::handler &cgh) {
-                /*
-                DPCT1101:28: 'BLOCK_SIZE' expression was replaced with a value.
-                Modify the code to use the original expression, provided in
-                comments, if it is correct.
-                */
+		/*BLOCK_SIZE could be further tuned*/
                 sycl::local_accessor<int, 1> collected_id_acc_ct1(
                     sycl::range<1>(256 /*BLOCK_SIZE*/), cgh);
-                /*
-                DPCT1101:29: 'BLOCK_SIZE' expression was replaced with a value.
-                Modify the code to use the original expression, provided in
-                comments, if it is correct.
-                */
                 sycl::local_accessor<sycl::float2, 1> collected_xy_acc_ct1(
                     sycl::range<1>(256 /*BLOCK_SIZE*/), cgh);
-                /*
-                DPCT1101:30: 'BLOCK_SIZE' expression was replaced with a value.
-                Modify the code to use the original expression, provided in
-                comments, if it is correct.
-                */
                 sycl::local_accessor<sycl::float4, 1>
                     collected_conic_opacity_acc_ct1(
                         sycl::range<1>(256 /*BLOCK_SIZE*/), cgh);
@@ -752,5 +724,5 @@ void BACKWARD::render(sycl::queue &q_ct1, const sycl::range<3> grid, const sycl:
                                 collected_conic_opacity_acc_ct1.get_pointer(),
                                 collected_colors_acc_ct1.get_pointer());
                     });
-        }).wait();
+        });
 }
