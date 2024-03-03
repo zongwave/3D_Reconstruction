@@ -41,6 +41,9 @@ def rasterize_gaussians(
         raster_settings,
     )
 
+#for dumping snapshot_bw.dump
+#iteration = 0
+
 class _RasterizeGaussians(torch.autograd.Function):
     @staticmethod
     def forward(
@@ -138,7 +141,18 @@ class _RasterizeGaussians(torch.autograd.Function):
                 print("\nAn error occured in backward. Writing snapshot_bw.dump for debugging.\n")
                 raise ex
         else:
-             grad_means2D, grad_colors_precomp, grad_opacities, grad_means3D, grad_cov3Ds_precomp, grad_sh, grad_scales, grad_rotations = _C.rasterize_gaussians_backward(*args)
+            '''
+            global iteration
+            iteration += 1
+
+            if iteration == 1000:
+                cpu_args = cpu_deep_copy_tuple(args) # Copy them before they can be corrupted
+                torch.save(cpu_args, "backward.dump")
+                import sys
+                print("\nbackward.dump saved and quit...\n")
+                sys.exit()
+            '''
+            grad_means2D, grad_colors_precomp, grad_opacities, grad_means3D, grad_cov3Ds_precomp, grad_sh, grad_scales, grad_rotations = _C.rasterize_gaussians_backward(*args)
 
         grads = (
             grad_means3D,
