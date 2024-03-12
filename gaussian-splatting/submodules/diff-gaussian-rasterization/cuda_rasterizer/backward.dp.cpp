@@ -14,6 +14,9 @@
 #include "backward.dp.h"
 #include "auxiliary.dp.h"
 
+#define DELTA_WIDTH 9 
+#define MERGE_LOOP  4 
+
 struct Float3
 {
         float val[3];
@@ -471,7 +474,8 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
                 float *__restrict__ dL_dopacity, float *__restrict__ dL_dcolors,
                 const sycl::nd_item<3> &item_ct1, int *collected_id,
                 sycl::float2 *collected_xy,
-                sycl::float4 *collected_conic_opacity, float *collected_colors)
+                sycl::float4 *collected_conic_opacity, float *collected_colors,
+		float *merged_delta, bool *alive)
 {
 	// We rasterize again. Compute necessary block info.
         auto block = item_ct1.get_group();
@@ -524,6 +528,8 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
 	{
 		// Load auxiliary data into shared memory, start in the BACK
 		// and load them in revers order.
+		uint32_t local_id = item_ct1.get_local_linear_id();
+
                 item_ct1.barrier(sycl::access::fence_space::local_space);
                 const int progress = i * BLOCK_SIZE + item_ct1.get_local_linear_id();
                 if (range.x() + progress < range.y())
@@ -543,13 +549,20 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
                 item_ct1.barrier(sycl::access::fence_space::local_space);
 
                 // Iterate over Gaussians
-                for (int j = 0; !done && j < sycl::min(BLOCK_SIZE, toDo); j++)
+                for (int j = 0; j < BLOCK_SIZE; j++)
                 {
+			const int global_id = collected_id[j];
+			float* merged_delta_base = merged_delta + DELTA_WIDTH * local_id;
+			alive[local_id] = true;
+
 			// Keep track of current Gaussian ID. Skip, if this one
 			// is behind the last contributor for this pixel.
 			contributor--;
 			if (contributor >= last_contributor)
-				continue;
+				alive[local_id] = false;
+
+			if (j >= toDo && done)
+				alive[local_id] = false;
 
 			// Compute blending values, as before.
                         const sycl::float2 xy = collected_xy[j];
@@ -560,85 +573,132 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
                                      con_o.z() * d.y() * d.y()) -
                             con_o.y() * d.x() * d.y();
                         if (power > 0.0f)
-				continue;
+				alive[local_id] = false;
 
                         const float G = sycl::exp((float)power);
                         const float alpha = sycl::min(0.99f, con_o.w() * G);
                         if (alpha < 1.0f / 255.0f)
-				continue;
-
-			T = T / (1.f - alpha);
-			const float dchannel_dcolor = alpha * T;
-
-			// Propagate gradients to per-Gaussian colors and keep
-			// gradients w.r.t. alpha (blending factor for a Gaussian/pixel
-			// pair).
-			float dL_dalpha = 0.0f;
-			const int global_id = collected_id[j];
-			for (int ch = 0; ch < C; ch++)
+				alive[local_id] = false;
+			
+			if (alive[local_id] == true)
 			{
-				const float c = collected_colors[ch * BLOCK_SIZE + j];
-				// Update last color (to be used in the next iteration)
-				accum_rec[ch] = last_alpha * last_color[ch] + (1.f - last_alpha) * accum_rec[ch];
-				last_color[ch] = c;
+				T = T / (1.f - alpha);
+				const float dchannel_dcolor = alpha * T;
 
-				const float dL_dchannel = dL_dpixel[ch];
-				dL_dalpha += (c - accum_rec[ch]) * dL_dchannel;
-				// Update the gradients w.r.t. color of the Gaussian. 
-				// Atomic, since this pixel is just one of potentially
-				// many that were affected by this Gaussian.
-                                dpct::atomic_fetch_add<
+				// Propagate gradients to per-Gaussian colors and keep
+				// gradients w.r.t. alpha (blending factor for a Gaussian/pixel
+				// pair).
+				float dL_dalpha = 0.0f;
+				for (int ch = 0; ch < C; ch++)
+				{
+					const float c = collected_colors[ch * BLOCK_SIZE + j];
+					// Update last color (to be used in the next iteration)
+					accum_rec[ch] = last_alpha * last_color[ch] + (1.f - last_alpha) * accum_rec[ch];
+					last_color[ch] = c;
+
+					const float dL_dchannel = dL_dpixel[ch];
+					dL_dalpha += (c - accum_rec[ch]) * dL_dchannel;
+	
+					merged_delta_base[ch] = dchannel_dcolor * dL_dchannel;
+	                        }
+				dL_dalpha *= T;
+				// Update last alpha (to be used in the next iteration)
+				last_alpha = alpha;
+
+				// Account for fact that alpha also influences how much of
+				// the background color is added if nothing left to blend
+				float bg_dot_dpixel = 0;
+				for (int i = 0; i < C; i++)
+					bg_dot_dpixel += bg_color[i] * dL_dpixel[i];
+				dL_dalpha += (-T_final / (1.f - alpha)) * bg_dot_dpixel;
+
+
+				// Helpful reusable temporary variables
+                	        const float dL_dG = con_o.w() * dL_dalpha;
+                        	const float gdx = G * d.x();
+	                        const float gdy = G * d.y();
+        	                const float dG_ddelx = -gdx * con_o.x() - gdy * con_o.y();
+                	        const float dG_ddely = -gdy * con_o.z() - gdx * con_o.y();
+
+				merged_delta_base[C] = dL_dG * dG_ddelx * ddelx_dx;
+				merged_delta_base[C + 1] = dL_dG * dG_ddely * ddely_dy;
+				merged_delta_base[C + 2] = -0.5f * gdx * d.x() * dL_dG;
+				merged_delta_base[C + 3] = -0.5f * gdx * d.y() * dL_dG;
+				merged_delta_base[C + 4] = -0.5f * gdy * d.y() * dL_dG;
+				merged_delta_base[C + 5] = G * dL_dalpha;
+			}
+
+			auto sg = item_ct1.get_sub_group();
+			sg.barrier();
+	                //item_ct1.barrier(sycl::access::fence_space::local_space);
+
+			for (uint32_t exp = 0; exp < MERGE_LOOP; exp++) 
+			{
+				uint32_t stride = 1 << exp;
+	                	uint32_t neighbor = local_id + stride;	//neighbor id
+
+	                	if ((local_id % (stride << 1)) == 0 && alive[local_id] && alive[neighbor])
+			   	{
+					float *to_be_merged = merged_delta + DELTA_WIDTH * neighbor;
+					merged_delta_base[0] += to_be_merged[0];
+					merged_delta_base[1] += to_be_merged[1];
+					merged_delta_base[2] += to_be_merged[2];
+					merged_delta_base[3] += to_be_merged[3];
+					merged_delta_base[4] += to_be_merged[4];
+					merged_delta_base[5] += to_be_merged[5];
+					merged_delta_base[6] += to_be_merged[6];
+					merged_delta_base[7] += to_be_merged[7];
+					merged_delta_base[8] += to_be_merged[8];
+
+	                        	alive[neighbor] = false;
+        	            	}
+	                }
+
+			if (alive[local_id] == true)
+			{
+                               	dpct::atomic_fetch_add<
                                     sycl::access::address_space::generic_space>(
-                                    &(dL_dcolors[global_id * C + ch]),
-                                    dchannel_dcolor * dL_dchannel);
-                        }
-			dL_dalpha *= T;
-			// Update last alpha (to be used in the next iteration)
-			last_alpha = alpha;
+       	                            &(dL_dcolors[global_id * C]),
+               	                    merged_delta_base[0]);
+                               	dpct::atomic_fetch_add<
+                                    sycl::access::address_space::generic_space>(
+       	                            &(dL_dcolors[global_id * C + 1]),
+               	                    merged_delta_base[1]);
+                               	dpct::atomic_fetch_add<
+                                    sycl::access::address_space::generic_space>(
+       	                            &(dL_dcolors[global_id * C + 2]),
+               	                    merged_delta_base[2]);
 
-			// Account for fact that alpha also influences how much of
-			// the background color is added if nothing left to blend
-			float bg_dot_dpixel = 0;
-			for (int i = 0; i < C; i++)
-				bg_dot_dpixel += bg_color[i] * dL_dpixel[i];
-			dL_dalpha += (-T_final / (1.f - alpha)) * bg_dot_dpixel;
+	                        // Update gradients w.r.t. 2D mean position of the Gaussian
+        	                dpct::atomic_fetch_add<
+                	            sycl::access::address_space::generic_space>(
+                        	    &dL_dmean2D[global_id].x(),
+	                            merged_delta_base[C]);
+        	                dpct::atomic_fetch_add<
+                	            sycl::access::address_space::generic_space>(
+                        	    &dL_dmean2D[global_id].y(),
+	                            merged_delta_base[C + 1]);
 
+	                        // Update gradients w.r.t. 2D covariance (2x2 matrix, symmetric)
+        	                dpct::atomic_fetch_add<
+                	            sycl::access::address_space::generic_space>(
+                        	    &dL_dconic2D[global_id].x(),
+	                            merged_delta_base[C + 2]);
+        	                dpct::atomic_fetch_add<
+                	            sycl::access::address_space::generic_space>(
+                        	    &dL_dconic2D[global_id].y(),
+	                            merged_delta_base[C + 3]);
+        	                dpct::atomic_fetch_add<
+                	            sycl::access::address_space::generic_space>(
+                        	    &dL_dconic2D[global_id].w(),
+	                            merged_delta_base[C + 4]);
 
-			// Helpful reusable temporary variables
-                        const float dL_dG = con_o.w() * dL_dalpha;
-                        const float gdx = G * d.x();
-                        const float gdy = G * d.y();
-                        const float dG_ddelx = -gdx * con_o.x() - gdy * con_o.y();
-                        const float dG_ddely = -gdy * con_o.z() - gdx * con_o.y();
+        	                // Update gradients w.r.t. opacity of the Gaussian
+                	        dpct::atomic_fetch_add<
+                        	    sycl::access::address_space::generic_space>(
+	                            &(dL_dopacity[global_id]), merged_delta_base[C + 5]);
+			}
 
-                        // Update gradients w.r.t. 2D mean position of the Gaussian
-                        dpct::atomic_fetch_add<
-                            sycl::access::address_space::generic_space>(
-                            &dL_dmean2D[global_id].x(),
-                            dL_dG * dG_ddelx * ddelx_dx);
-                        dpct::atomic_fetch_add<
-                            sycl::access::address_space::generic_space>(
-                            &dL_dmean2D[global_id].y(),
-                            dL_dG * dG_ddely * ddely_dy);
-
-                        // Update gradients w.r.t. 2D covariance (2x2 matrix, symmetric)
-                        dpct::atomic_fetch_add<
-                            sycl::access::address_space::generic_space>(
-                            &dL_dconic2D[global_id].x(),
-                            -0.5f * gdx * d.x() * dL_dG);
-                        dpct::atomic_fetch_add<
-                            sycl::access::address_space::generic_space>(
-                            &dL_dconic2D[global_id].y(),
-                            -0.5f * gdx * d.y() * dL_dG);
-                        dpct::atomic_fetch_add<
-                            sycl::access::address_space::generic_space>(
-                            &dL_dconic2D[global_id].w(),
-                            -0.5f * gdy * d.y() * dL_dG);
-
-                        // Update gradients w.r.t. opacity of the Gaussian
-                        dpct::atomic_fetch_add<
-                            sycl::access::address_space::generic_space>(
-                            &(dL_dopacity[global_id]), G * dL_dalpha);
                 }
 	}
 }
@@ -710,6 +770,10 @@ void BACKWARD::render(sycl::queue &q_ct1, const sycl::range<3> grid, const sycl:
                         sycl::range<1>(256 /*BLOCK_SIZE*/), cgh);
                 sycl::local_accessor<float, 1> collected_colors_acc_ct1(
                     sycl::range<1>(NUM_CHANNELS * BLOCK_SIZE), cgh);
+                sycl::local_accessor<float, 1> merged_delta(
+                    sycl::range<1>(DELTA_WIDTH * BLOCK_SIZE), cgh);
+                sycl::local_accessor<bool, 1> alive(
+                    sycl::range<1>(256 /*BLOCK_SIZE*/), cgh);
 
                 cgh.parallel_for(
                     sycl::nd_range<3>(grid * block, block),
@@ -722,7 +786,9 @@ void BACKWARD::render(sycl::queue &q_ct1, const sycl::range<3> grid, const sycl:
                                 collected_id_acc_ct1.get_pointer(),
                                 collected_xy_acc_ct1.get_pointer(),
                                 collected_conic_opacity_acc_ct1.get_pointer(),
-                                collected_colors_acc_ct1.get_pointer());
+                                collected_colors_acc_ct1.get_pointer(),
+				merged_delta.get_pointer(), 
+				alive.get_pointer());
                     });
         });
 }
