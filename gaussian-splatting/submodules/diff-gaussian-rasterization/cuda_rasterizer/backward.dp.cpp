@@ -629,8 +629,12 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
 			}
 
 			auto sg = item_ct1.get_sub_group();
+
 			sg.barrier();
 	                //item_ct1.barrier(sycl::access::fence_space::local_space);
+			if (!sycl::any_of_group(sg, alive[local_id]))
+				continue;
+
 
 			for (uint32_t exp = 0; exp < MERGE_LOOP; exp++) 
 			{
