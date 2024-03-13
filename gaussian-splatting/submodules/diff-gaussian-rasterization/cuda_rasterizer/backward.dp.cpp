@@ -474,8 +474,7 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
                 float *__restrict__ dL_dopacity, float *__restrict__ dL_dcolors,
                 const sycl::nd_item<3> &item_ct1, int *collected_id,
                 sycl::float2 *collected_xy,
-                sycl::float4 *collected_conic_opacity, float *collected_colors,
-		float *merged_delta, bool *alive)
+                sycl::float4 *collected_conic_opacity, float *collected_colors)
 {
 	// We rasterize again. Compute necessary block info.
         auto block = item_ct1.get_group();
@@ -552,14 +551,14 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
                 for (int j = 0; j < sycl::min(BLOCK_SIZE, toDo); j++)
                 {
 			const int global_id = collected_id[j];
-			float* merged_delta_base = merged_delta + DELTA_WIDTH * local_id;
-			alive[local_id] = true;
+			float merged_delta_base[9];
+			bool alive = true;
 
 			// Keep track of current Gaussian ID. Skip, if this one
 			// is behind the last contributor for this pixel.
 			contributor--;
 			if (contributor >= last_contributor || done)
-				alive[local_id] = false;
+				alive = false;
 
 			// Compute blending values, as before.
                         const sycl::float2 xy = collected_xy[j];
@@ -570,14 +569,14 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
                                      con_o.z() * d.y() * d.y()) -
                             con_o.y() * d.x() * d.y();
                         if (power > 0.0f)
-				alive[local_id] = false;
+				alive = false;
 
                         const float G = sycl::exp((float)power);
                         const float alpha = sycl::min(0.99f, con_o.w() * G);
                         if (alpha < 1.0f / 255.0f)
-				alive[local_id] = false;
+				alive = false;
 			
-			if (alive[local_id] == true)
+			if (alive == true)
 			{
 				T = T / (1.f - alpha);
 				const float dchannel_dcolor = alpha * T;
@@ -624,37 +623,36 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
 				merged_delta_base[C + 4] = -0.5f * gdy * d.y() * dL_dG;
 				merged_delta_base[C + 5] = G * dL_dalpha;
 			}
+			else
+			{
+				merged_delta_base[0] = 0;
+				merged_delta_base[1] = 0;
+				merged_delta_base[2] = 0;
+				merged_delta_base[3] = 0;
+				merged_delta_base[4] = 0;
+				merged_delta_base[5] = 0;
+				merged_delta_base[6] = 0;
+				merged_delta_base[7] = 0;
+				merged_delta_base[8] = 0;
+			}
 
 			auto sg = item_ct1.get_sub_group();
 
 			sg.barrier();
-			if (!sycl::any_of_group(sg, alive[local_id]))
+			if (!sycl::any_of_group(sg, alive))
 				continue;
 
+			merged_delta_base[0] = sycl::reduce_over_group(sg, merged_delta_base[0], sycl::plus<>());
+			merged_delta_base[1] = sycl::reduce_over_group(sg, merged_delta_base[1], sycl::plus<>());
+			merged_delta_base[2] = sycl::reduce_over_group(sg, merged_delta_base[2], sycl::plus<>());
+			merged_delta_base[3] = sycl::reduce_over_group(sg, merged_delta_base[3], sycl::plus<>());
+			merged_delta_base[4] = sycl::reduce_over_group(sg, merged_delta_base[4], sycl::plus<>());
+			merged_delta_base[5] = sycl::reduce_over_group(sg, merged_delta_base[5], sycl::plus<>());
+			merged_delta_base[6] = sycl::reduce_over_group(sg, merged_delta_base[6], sycl::plus<>());
+			merged_delta_base[7] = sycl::reduce_over_group(sg, merged_delta_base[7], sycl::plus<>());
+			merged_delta_base[8] = sycl::reduce_over_group(sg, merged_delta_base[8], sycl::plus<>());
 
-			for (uint32_t exp = 0; exp < MERGE_LOOP; exp++) 
-			{
-				uint32_t stride = 1 << exp;
-	                	uint32_t neighbor = local_id + stride;	//neighbor id
-
-	                	if ((local_id % (stride << 1)) == 0 && alive[local_id] && alive[neighbor])
-			   	{
-					float *to_be_merged = merged_delta + DELTA_WIDTH * neighbor;
-					merged_delta_base[0] += to_be_merged[0];
-					merged_delta_base[1] += to_be_merged[1];
-					merged_delta_base[2] += to_be_merged[2];
-					merged_delta_base[3] += to_be_merged[3];
-					merged_delta_base[4] += to_be_merged[4];
-					merged_delta_base[5] += to_be_merged[5];
-					merged_delta_base[6] += to_be_merged[6];
-					merged_delta_base[7] += to_be_merged[7];
-					merged_delta_base[8] += to_be_merged[8];
-
-	                        	alive[neighbor] = false;
-        	            	}
-	                }
-
-			if (alive[local_id] == true)
+			if (sg.get_local_id()[0] == 0)
 			{
                                	dpct::atomic_fetch_add<
                                     sycl::access::address_space::generic_space>(
@@ -770,10 +768,6 @@ void BACKWARD::render(sycl::queue &q_ct1, const sycl::range<3> grid, const sycl:
                         sycl::range<1>(256 /*BLOCK_SIZE*/), cgh);
                 sycl::local_accessor<float, 1> collected_colors_acc_ct1(
                     sycl::range<1>(NUM_CHANNELS * BLOCK_SIZE), cgh);
-                sycl::local_accessor<float, 1> merged_delta(
-                    sycl::range<1>(DELTA_WIDTH * BLOCK_SIZE), cgh);
-                sycl::local_accessor<bool, 1> alive(
-                    sycl::range<1>(256 /*BLOCK_SIZE*/), cgh);
 
                 cgh.parallel_for(
                     sycl::nd_range<3>(grid * block, block),
@@ -786,9 +780,7 @@ void BACKWARD::render(sycl::queue &q_ct1, const sycl::range<3> grid, const sycl:
                                 collected_id_acc_ct1.get_pointer(),
                                 collected_xy_acc_ct1.get_pointer(),
                                 collected_conic_opacity_acc_ct1.get_pointer(),
-                                collected_colors_acc_ct1.get_pointer(),
-				merged_delta.get_pointer(), 
-				alive.get_pointer());
+                                collected_colors_acc_ct1.get_pointer());
                     });
         });
 }
