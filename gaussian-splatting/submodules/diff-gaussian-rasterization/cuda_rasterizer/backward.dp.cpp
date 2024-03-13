@@ -549,7 +549,7 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
                 item_ct1.barrier(sycl::access::fence_space::local_space);
 
                 // Iterate over Gaussians
-                for (int j = 0; j < BLOCK_SIZE; j++)
+                for (int j = 0; j < sycl::min(BLOCK_SIZE, toDo); j++)
                 {
 			const int global_id = collected_id[j];
 			float* merged_delta_base = merged_delta + DELTA_WIDTH * local_id;
@@ -558,10 +558,7 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
 			// Keep track of current Gaussian ID. Skip, if this one
 			// is behind the last contributor for this pixel.
 			contributor--;
-			if (contributor >= last_contributor)
-				alive[local_id] = false;
-
-			if (j >= toDo && done)
+			if (contributor >= last_contributor || done)
 				alive[local_id] = false;
 
 			// Compute blending values, as before.
@@ -631,7 +628,6 @@ void renderCUDA(const sycl::uint2 *__restrict__ ranges,
 			auto sg = item_ct1.get_sub_group();
 
 			sg.barrier();
-	                //item_ct1.barrier(sycl::access::fence_space::local_space);
 			if (!sycl::any_of_group(sg, alive[local_id]))
 				continue;
 
