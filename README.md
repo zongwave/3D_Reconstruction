@@ -12,6 +12,26 @@ git checkout -b zipnerf-dpcpp origin/zipnerf-dpcpp
 git checkout -b 3dgs_dg2 origin/3dgs_dg2
 ```
 
+# 3DGS training web service
+### install nvm & node js
+```
+wget -qO- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
+
+nvm install v20.10.0
+
+```
+
+### install & run gs webserivce
+```
+cd gs_webservice
+npm i
+
+bash ./start_service.sh
+```
+#### gs webserivce Server is running on port 3000
+
+
+
 # Utils code usage
 #### Only images, run COLMAP to obtain camera poses and 'transforms.json' file
 ```

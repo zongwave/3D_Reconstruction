@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <style>
+      /* Define styles for the video player */
+      #videoPlayer {
+        width: 480px; /* Set the width to desired smaller size */
+        height: 270px; /* Set the height to desired smaller size */
+      }
+
+      /* Define styles for the selected file name */
+      #fileList a {
+        font-size: 16px; /* Set the default font size */
+      }
+
+      /* Style for selected file */
+      #fileList a.selected {
+        font-weight: bold; /* Make the font bold */
+        font-size: 22px; /* Increase font size for selected file */
+      }
+
+      /* Style for processing icon */
+      #processingIcon {
+        display: none; /* Initially hide the processing icon */
+      }
+    </style>
+  </head>
+  <body>
+    <h2>File Upload</h2>
+
+    <!-- Form to handle file upload -->
+    <form id="uploadForm" action="/upload" method="post" enctype="multipart/form-data">
+      <!-- File input -->
+      <input type="file" name="file" id="file" accept="video/*" style="display: none;">
+      <!-- Upload button -->
+      <label for="file" class="btn">Upload File</label>
+      <!-- Progress bar -->
+      <progress id="progressBar" value="0" max="100" style="width: 100%; display: none;"></progress>
+    </form>
+
+    <video id="videoPlayer" controls>
+      Your browser does not support the video tag.
+    </video>
+
+    <h2>Uploaded Video Files</h2>
+    <div id="fileList"></div>
+
+    <!-- Preprocess Video button with processing icon -->
+    <button id="PreprocessVideoButton">Preprocess Video</button>
+    <button id="RunTrainingButton">Run Training</button>
+    <img id="processingIcon" src="/processing.gif" alt="Processing..." style="display: none;">
+
+    <script>
+      document.addEventListener('DOMContentLoaded', function() {
+        // Fetch and display uploaded video files
+        updateFileList();
+
+        // Add event listener for file input change
+        document.querySelector('#file').addEventListener('change', function() {
+          uploadFile(this.files[0]);
+        });
+
+        // Add event listener for preprocess video button click
+        document.querySelector('#PreprocessVideoButton').addEventListener('click', function() {
+          var selectedFile = document.querySelector('#fileList a.selected');
+          if (selectedFile) {
+            var filename = selectedFile.textContent;
+            const max_frames = 360;
+            preprocessVideo(filename, max_frames);
+          } else {
+            alert('No file selected.');
+          }
+        });
+
+        // Add event listener for run script button click
+        document.querySelector('#RunTrainingButton').addEventListener('click', function() {
+          var selectedFile = document.querySelector('#fileList a.selected');
+          if (selectedFile) {
+            var scenename = selectedFile.textContent;
+            runTrainning(scenename);
+          } else {
+            alert('No file selected.');
+          }
+        });
+      });
+
+      // Function to update the list of uploaded video files
+      function updateFileList() {
+        var fileList = document.querySelector('#fileList');
+
+        // Clear existing file list
+        fileList.innerHTML = '';
+
+        // Fetch list of uploaded files from the server
+        fetch('/fileList')
+          .then(response => response.json())
+          .then(files => {
+            files.forEach(file => {
+              var link = document.createElement('a');
+              link.href = '#';
+              link.textContent = file;
+              link.onclick = function() {
+                if (isVideoFile(file)) {
+                  playVideo(file);
+                } else {
+                  displayImages(file);
+                }                    
+                return false;
+              };
+
+              var paragraph = document.createElement('p');
+              paragraph.appendChild(link);
+
+              fileList.appendChild(paragraph);
+            });
+          })
+          .catch(error => {
+            console.error('Error fetching file list:', error);
+          });
+      }
+
+      // Function to check if a file is a video file
+      function isVideoFile(file) {
+        // List of common video file extensions
+        var videoExtensions = ['.mp4', '.avi', '.mkv', '.mov', '.wmv'];
+
+        // Check if the file extension matches any video extension
+        var extension = file.slice(-4).toLowerCase(); // Get the last 4 characters (extension) and convert to lowercase
+        return videoExtensions.includes(extension);
+      }
+
+
+      // Function to upload file to the server
+      function uploadFile(file) {
+        var formData = new FormData();
+        formData.append('file', file);
+
+        var progressBar = document.querySelector('#progressBar');
+        progressBar.style.display = 'block';
+
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', '/upload', true);
+
+        xhr.upload.onprogress = function(event) {
+          if (event.lengthComputable) {
+            var percentComplete = (event.loaded / event.total) * 100;
+            progressBar.value = percentComplete;
+          }
+        };
+
+        xhr.onload = function() {
+          if (xhr.status == 200) {
+            alert('File uploaded successfully.');
+            updateFileList();
+          } else {
+            alert('An error occurred while uploading the file.');
+          }
+          progressBar.style.display = 'none';
+        };
+
+        xhr.onerror = function() {
+          console.error('Error uploading file.');
+          alert('An error occurred while uploading the file.');
+          progressBar.style.display = 'none';
+        };
+
+        xhr.send(formData);
+      }
+
+
+      // Function to play selected video
+      function playVideo(filename) {
+        var videoPlayer = document.querySelector('#videoPlayer');
+        videoPlayer.src = '/uploads/' + filename;
+        videoPlayer.load();
+        videoPlayer.play();
+
+        var fileList = document.querySelector('#fileList');
+        var selectedFile = fileList.querySelector('.selected');
+        if (selectedFile) {
+          selectedFile.classList.remove('selected');
+        }
+        var fileLink = Array.from(fileList.getElementsByTagName('a')).find(link => link.textContent === filename);
+        fileLink.classList.add('selected');
+      }
+
+
+      // Function to preprocess selected video
+      function preprocessVideo(filename, max_frames) {
+        var processingIcon = document.querySelector('#processingIcon');
+        processingIcon.style.display = 'inline';
+
+        var preprocessButton = document.querySelector('#PreprocessVideoButton');
+        preprocessButton.disabled = true; // Disable the button while processing
+
+        var trainingButton = document.querySelector('#RunTrainingButton');
+        trainingButton.disabled = true;
+
+        fetch(`/preprocess-video?filename=${filename}&max_frames=${max_frames}`)
+          .then(response => {
+            if (response.ok) {
+              alert('Preprocess video successfully!');
+              processingIcon.style.display = 'none';
+              preprocessButton.disabled = false;
+              trainingButton.disabled = false;
+            } else {
+              alert('Error invoking preprocess video.');
+              processingIcon.style.display = 'none';
+              preprocessButton.disabled = false;
+              trainingButton.disabled = false;
+            }
+          })
+          .catch(error => {
+            console.error('Error invoking preprocess video:', error);
+            alert('Error invoking preprocess video.');
+            processingIcon.style.display = 'none';
+            preprocessButton.disabled = false;
+            trainingButton.disabled = false;
+          });
+      }
+
+
+      function displayImages(filename) {
+        var fileList = document.querySelector('#fileList');
+        var selectedFile = fileList.querySelector('.selected');
+        if (selectedFile) {
+          selectedFile.classList.remove('selected');
+        }
+        var fileLink = Array.from(fileList.getElementsByTagName('a')).find(link => link.textContent === filename);
+        fileLink.classList.add('selected');
+
+        var imagesDiv = document.createElement('div');
+        imagesDiv.innerHTML = ''; // Clear previous images
+        fetch(`/uploads/${filename}/images`)
+          .then(response => response.json())
+          .then(images => {
+            images.forEach(image => {
+              var img = document.createElement('img');
+              img.src = `/uploads/${filename}/${image}`;
+              imagesDiv.appendChild(img);
+            });
+            document.body.appendChild(imagesDiv);
+          })
+          .catch(error => {
+            console.error('Error fetching images:', error);
+          });
+      }
+
+      // Function to run trainning script on the server
+      function runTrainning(scenename) {
+        var processingIcon = document.querySelector('#processingIcon');
+        processingIcon.style.display = 'inline';
+
+        var preprocessButton = document.querySelector('#PreprocessVideoButton');
+        preprocessButton.disabled = true;
+
+        var trainingButton = document.querySelector('#RunTrainingButton');
+        trainingButton.disabled = true;
+        fetch(`/run-trainning?scenename=${scenename}`)
+          .then(response => {
+            if (response.ok) {
+              processingIcon.style.display = 'none';
+              preprocessButton.disabled = false;
+              trainingButton.disabled = false;
+              alert('Run trainning successfully!');
+            } else {
+              alert('Error invoking trainning.');
+              processingIcon.style.display = 'none';
+              preprocessButton.disabled = false;
+              trainingButton.disabled = false;
+            }
+          })
+          .catch(error => {
+            console.error('Error invoking trainning:', error);
+            alert('Error invoking trainning.');
+            processingIcon.style.display = 'none';
+            preprocessButton.disabled = false;
+            trainingButton.disabled = false;
+          });
+      }
+
+    </script>
+  </body>
+</html>
