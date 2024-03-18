@@ -15,13 +15,14 @@ LitData.load_radii = True
 LitData.batch_size = 512
 LitData.chunk = 4096
 LitData.use_pixel_centers = True
-LitData.epoch_size = 250000
-
+#LitData.epoch_size = 250000
+LitData.epoch_size = 2000
 
 LitDataNeRF360V2.near = 0.1
 LitDataNeRF360V2.far = 1e6
-LitDataNeRF360V2.factor = 4
+LitDataNeRF360V2.factor = 8
 
 MipNeRF360.opaque_background = True
+MipNeRF360.enable_hash_encode = False
 
 run.grad_max_norm = 0.001

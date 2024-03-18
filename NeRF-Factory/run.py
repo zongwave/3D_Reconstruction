@@ -91,7 +91,6 @@ def run(
 
     os.makedirs(logbase, exist_ok=True)
     logdir = os.path.join(logbase, exp_name)
-    print (logdir)
     os.makedirs(logdir, exist_ok=True)
     os.makedirs(os.path.join(logdir, exp_name), exist_ok=True)
 
@@ -172,6 +171,7 @@ def run(
         version0 = os.path.join(logdir, exp_name, "version_0")
         if os.path.exists(version0):
             shutil.rmtree(version0, True)
+
         trainer.fit(model, data_module, ckpt_path=ckpt_path)
 
     if run_eval:
@@ -197,6 +197,7 @@ if __name__ == "__main__":
         "--ginc",
         action="append",
         help="gin config file",
+        default=["configs/mipnerf360/360_v2.gin"],
     )
     parser.add_argument(
         "--ginb",
@@ -215,7 +216,7 @@ if __name__ == "__main__":
         "--ckpt_path", type=str, default=None, help="path to checkpoints"
     )
     parser.add_argument(
-        "--scene_name", type=str, default=None, help="scene name to render"
+        "--scene_name", type=str, default="garden", help="scene name to render"
     )
     parser.add_argument("--seed", type=int, default=220901, help="seed to use")
     args = parser.parse_args()

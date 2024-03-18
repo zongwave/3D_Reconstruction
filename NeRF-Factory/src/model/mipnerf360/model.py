@@ -21,6 +21,8 @@ import src.model.mipnerf360.helper as helper
 import utils.store_image as store_image
 from src.model.interface import LitModel
 
+from src.model.mipnerf360.hash_encoding import HashEmbedder
+
 import time
 import pickle
 
@@ -108,7 +110,7 @@ class MipNeRF360MLP(nn.Module):
         self.dir_enc_fn = helper.pos_enc
 
     def predict_density(self, means, covs, randomized, is_train):
-
+        """Helper function to output density."""
         means, covs = self.warp_fn(means, covs, is_train)
 
         lifted_means, lifted_vars = helper.lift_and_diagonalize(
@@ -225,6 +227,7 @@ class MipNeRF360(nn.Module):
         resample_padding: float = 0.0,
         use_gpu_resampling: bool = False,
         opaque_background: bool = False,
+        enable_hash_encode: bool = False,
     ):
 
         for name, value in vars().items():
@@ -239,6 +242,17 @@ class MipNeRF360(nn.Module):
             ]
         )
 
+        if enable_hash_encode:
+            self.hash_encoder = self.init_hash_encoder()
+
+    def init_hash_encoder(self, log2_hashmap_size = 2, finest_resolution = 64):
+        levels = 8
+        features_per_level = 3
+        base_resolution = 8
+        finest_resolution = 32
+        embedder = HashEmbedder(levels, features_per_level, log2_hashmap_size, base_resolution, finest_resolution)
+        return embedder
+
     def forward(self, batch, train_frac, randomized, is_train, near, far):
 
         bsz, _ = batch["rays_o"].shape
@@ -252,9 +266,9 @@ class MipNeRF360(nn.Module):
                       'mlp_prop': 0,\
                       'mlp': 0,\
                       'compute_alpha_weights': 0,\
-                      'volumetric_rendering' : 0}
+                      'volumetric_rendering' : 0,\
+                      'calculate_loss': 0}
 
-        time_stats["construct_ray_warps"] = time.time()
         _, s_to_t = helper.construct_ray_warps(near, far)
         # “normalized” ray distances s [0, 1] that map to [tn, tf]
         if self.near_anneal_rate is None:
@@ -263,7 +277,6 @@ class MipNeRF360(nn.Module):
             init_s_near = 1 - train_frac / self.near_anneal_rate
             init_s_near = max(min(init_s_near, 1), 0)
         init_s_far = 1.0
-        time_stats["construct_ray_warps"] = time.time() - time_stats["construct_ray_warps"]
 
         sdist = torch.cat(
             [
@@ -305,8 +318,8 @@ class MipNeRF360(nn.Module):
                 )
                 sdist = sdist[..., 1:-1]
                 weights = weights[..., 1:-1]
-            time_stats["max_dilate_weights"] = time_stats["max_dilate_weights"] + time.time() - ts
 
+            time_stats["max_dilate_weights"] = time_stats["max_dilate_weights"] + time.time() - ts
             if self.anneal_slope > 0:
                 bias = lambda x, s: (s * x) / ((s - 1) * x + 1)
                 anneal = bias(train_frac, self.anneal_slope)
@@ -318,7 +331,6 @@ class MipNeRF360(nn.Module):
                 anneal * torch.log(weights + self.resample_padding),
                 torch.full_like(weights, -torch.inf),
             )
-
             ts = time.time()
             sdist = helper.sample_intervals(
                 randomized,
@@ -328,19 +340,50 @@ class MipNeRF360(nn.Module):
                 single_jitter=self.single_jitter,
                 domain=(init_s_near, init_s_far),
             )
-            time_stats["sample_intervals"] =  time_stats["sample_intervals"] + time.time() - ts
+            time_stats["sample_intervals"] = time_stats["sample_intervals"] + time.time() - ts
 
             if self.stop_level_grad:
                 sdist = sdist.detach()
 
+            rays_o = batch['rays_o']
+            rays_d = batch['rays_d']
+            rays_radius = batch["radii"]
+            render_viewdirs = batch["viewdirs"]
+
+            if self.enable_hash_encode and not is_prop:
+                if sdist.shape[0] > rays_d.shape[0]:
+                    repeat_count = sdist.shape[0] // rays_d.shape[0]
+                    rays_d = rays_d.repeat(repeat_count, 1)
+                    rays_o = rays_o.repeat(repeat_count, 1)
+                    rays_radius = rays_radius.repeat(repeat_count, 1)
+                    render_viewdirs = render_viewdirs.repeat(repeat_count, 1)
+
+                sdist, rays_d = self.hash_encoder(sdist, rays_d)
+                ray_count = rays_d.shape[0]
+                sdist = sdist.reshape(sdist.shape[0] * sdist.shape[1], sdist.shape[-1])
+                rays_d = rays_d.reshape(rays_d.shape[0] * rays_d.shape[1], rays_d.shape[-1])
+
+                if sdist.shape[0] > rays_o.shape[0]:
+                    repeat_count = sdist.shape[0] // rays_o.shape[0]
+                    rays_o = rays_o.repeat(repeat_count, 1)
+                    rays_radius = rays_radius.repeat(repeat_count, 1)
+                    render_viewdirs = render_viewdirs.repeat(repeat_count, 1)
+
             tdist = s_to_t(sdist)
+
+            ts = time.time()
+
+            time_stats["construct_ray_warps"] = time_stats["construct_ray_warps"] + time.time() - ts
 
             ts = time.time()
             gaussians = helper.cast_rays(
                 tdist,
-                batch["rays_o"],
-                batch["rays_d"],
-                batch["radii"],
+                rays_o,
+                rays_d,
+                rays_radius,
+                #batch["rays_o"],
+                #batch["rays_d"],
+                #batch["radii"],
                 self.ray_shape,
                 diag=False,
             )
@@ -352,18 +395,21 @@ class MipNeRF360(nn.Module):
 
             time_mlp = time.time()
             ray_results = self.mlps[i_level](
-                gaussians, batch["viewdirs"], randomized, is_train
+                #gaussians, batch["viewdirs"], randomized, is_train
+                gaussians, render_viewdirs, randomized, is_train
             )
+
             if is_prop:
                 time_stats["mlp_prop"] = time_stats["mlp_prop"] + time.time() - time_mlp
             else:
                 time_stats["mlp"] = time_stats["mlp"] + time.time() - time_mlp
-
             ts = time.time()
+
             weights = helper.compute_alpha_weights(
                 ray_results["density"],
                 tdist,
-                batch["rays_d"],
+                #batch["rays_d"],
+                rays_d,
                 opaque_background=self.opaque_background,
             )[0]
             time_stats["compute_alpha_weights"] = time_stats["compute_alpha_weights"] + time.time() - ts
@@ -392,14 +438,28 @@ class MipNeRF360(nn.Module):
             )
             time_stats["volumetric_rendering"] = time_stats["volumetric_rendering"] + time.time() - ts
 
-            ray_results["sdist"] = sdist
-            ray_results["weights"] = weights
+            if self.enable_hash_encode and not is_prop:
+                ray_count, sample_count = rendering['rgb'].shape
+                embedding_index = ray_count // self.hash_encoder.n_levels
+                rendering['rgb'] = rendering['rgb'].view(embedding_index, self.hash_encoder.n_levels, sample_count)
+                rendering['rgb'] = rendering['rgb'].mean(dim=1).view(embedding_index, sample_count)
+                ray_results["sdist"] = sdist[::self.hash_encoder.n_levels]   #get last row from each embedding
+                ray_results["weights"] = weights[::self.hash_encoder.n_levels]  #get last row from each embedding
+            else:
+                ray_results["sdist"] = sdist
+                ray_results["weights"] = weights
+
             time_stats["integrated_pos_enc"] = time_stats["integrated_pos_enc"] + ray_results["time_ipe"]
 
             ray_history.append(ray_results)
             renderings.append(rendering)
 
-        return renderings, ray_history, time_stats
+            tv_loss = 0
+            # add Total Variation loss
+            #if self.enable_hash_encode:
+            #    tv_loss = self.hash_encoder.total_variation_loss()
+
+        return renderings, ray_history, tv_loss, time_stats
 
 
 class LitMipNeRF360(LitModel):
@@ -433,7 +493,9 @@ class LitMipNeRF360(LitModel):
         time0 = time.time()
         max_steps = self.trainer.max_steps
         train_frac = self.global_step / max_steps
-        rendered_results, ray_history, time_stats = self.model(
+        #print(f"training step max_steps:{max_steps}, global_step:{self.global_step}, train_frac:{train_frac}")
+
+        rendered_results, ray_history, tv_loss, time_stats = self.model(
             batch, train_frac, True, True, self.near, self.far
         )
         t_train = time.time() - time0
@@ -441,14 +503,21 @@ class LitMipNeRF360(LitModel):
         rgb = rendered_results[-1]["rgb"]
         target = batch["target"]
 
+        time0 = time.time()
         rgbloss = helper.img2mse(rgb, target)
 
         loss = 0.0
         loss = (
             loss + torch.sqrt(rgbloss + self.charb_padding**2) * self.data_loss_mult
         )
+        #internal_loss = self.interlevel_loss(ray_history)
+        #distortion_loss = self.distortion_loss(ray_history)
+        #print(f"loss:{loss}, internal_loss:{internal_loss}, distortion_loss:{distortion_loss}")
+
         loss = loss + self.interlevel_loss(ray_history) * self.interlevel_loss_mult
         loss = loss + self.distortion_loss(ray_history) * self.distortion_loss_mult
+        loss = loss + tv_loss
+        time_stats["calculate_loss"] = time.time() - time0
 
         psnr = helper.mse2psnr(rgbloss)
 
@@ -463,18 +532,17 @@ class LitMipNeRF360(LitModel):
             time_stats["mlp_prop"] + \
             time_stats["mlp"] + \
             time_stats["compute_alpha_weights"] + \
-            time_stats["volumetric_rendering"] \
+            time_stats["volumetric_rendering"] + \
+            time_stats["calculate_loss"] \
         ), on_step=True, prog_bar=True)
 
-        #self.log("time_stats/construct_ray_warps", time_stats["construct_ray_warps"] * 1000, on_step=True, prog_bar=False)
-        #self.log("time_stats/max_dilate_weights", time_stats["max_dilate_weights"] * 1000, on_step=True, prog_bar=False)
         self.log("time_stats/sample_intervals", time_stats["sample_intervals"] * 1000, on_step=True, prog_bar=False)
         self.log("time_stats/cast_rays", time_stats["cast_rays"] * 1000, on_step=True, prog_bar=False)
         self.log("time_stats/integrated_pos_enc", time_stats["integrated_pos_enc"] * 1000, on_step=True, prog_bar=False)
         self.log("time_stats/mlp_prop", time_stats["mlp_prop"] * 1000, on_step=True, prog_bar=True)
         self.log("time_stats/mlp", time_stats["mlp"] * 1000, on_step=True, prog_bar=True)
-        #self.log("time_stats/compute_alpha_weights", time_stats["compute_alpha_weights"] * 1000, on_step=True, prog_bar=False)
         self.log("time_stats/volumetric_rendering", time_stats["volumetric_rendering"] * 1000, on_step=True, prog_bar=False)
+        self.log("time_stats/calculate_loss", time_stats["calculate_loss"] * 1000, on_step=True, prog_bar=False)
 
         return loss
 
@@ -483,7 +551,7 @@ class LitMipNeRF360(LitModel):
 
         max_steps = self.trainer.max_steps
         train_frac = self.global_step / max_steps
-        rendered_results, ray_history, time_stats = self.model(
+        rendered_results, ray_history, tv_loss, time_stats = self.model(
             batch, train_frac, False, False, self.near, self.far
         )
         rgb = rendered_results[-1]["rgb"]
