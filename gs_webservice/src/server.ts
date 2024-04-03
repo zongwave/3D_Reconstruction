@@ -2,6 +2,11 @@ import express from 'express';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
+const { execSync } = require('child_process');
+import { existsSync, mkdirSync } from 'fs';
+
+import { promisify } from 'util';
+const readdir = promisify(fs.readdir);
 
 import * as unzipper from 'unzipper';
 
@@ -31,22 +36,32 @@ app.post('/upload', upload.single('file'), (req, res) => {
 
         if (req.file.mimetype === 'application/zip' || req.file.mimetype === 'application/x-zip-compressed') {
             // Extract zip file
-            fs.createReadStream(uploadedFilePath)
-                .pipe(unzipper.Extract({ path: 'uploads/' + req.file.filename.replace('.zip', '') }))
-                .on('finish', () => {
-                // Remove the original zip file
-                fs.unlinkSync(uploadedFilePath);
-
+            const extractPath = path.join('uploads', req.file.filename.replace('.zip', ''), 'images');
+            console.log('extraction path:', extractPath);
+            // Check if the extraction path exists, create it if it doesn't
+            if (!existsSync(extractPath)) {
+                mkdirSync(extractPath, { recursive: true });
+            }
+            try {
+                // Construct the command to unzip the file
+                const zipFile = path.join('uploads', req.file.filename);
+                const command = `unzip -j -o "${zipFile}" -d "${extractPath}"`;
+                console.log("zip file:", zipFile);
+                console.log("extractiong path:", extractPath);
+                // Execute the command synchronously
+                execSync(command);
+              
+                // At this point, the extraction is complete, and you can proceed
+                console.log('Extraction complete');
                 // Get list of extracted images
-                const extractedImages = fs.readdirSync('uploads/' + req.file!.filename.replace('.zip', ''));
-                
+                const extractedImages = fs.readdirSync(extractPath);
+
                 // Send response with list of extracted images
                 res.json({ extractedImages });
-            })
-            .on('error', (error: NodeJS.ErrnoException) => {
+              } catch (error) {
                 console.error('Error extracting zip file:', error);
                 res.status(500).send('Error extracting zip file.');
-            });
+              }
         } else {
             res.json({ filePath: uploadedFilePath });
         }
@@ -55,41 +70,71 @@ app.post('/upload', upload.single('file'), (req, res) => {
     }
 });
 
-// Endpoint to get list of uploaded files
-app.get('/fileList', (req, res) => {
+
+// Endpoint to get list of uploaded scene files
+app.get('/sceneList', (req, res) => {
+    const fs = require('fs');
+    const path = require('path');
     fs.readdir('uploads/', (err: NodeJS.ErrnoException | null, files: string[]) => {
         if (err) {
             res.status(500).send('Unable to scan directory.');
+            return;
         }
 
-        res.json(files);
+        let sceneSets = new Set(); // Use a Set to store unique scene ID
+
+        files.forEach(file => {
+            // Check if the item is a file
+            if (fs.statSync(path.join('uploads/', file)).isFile()) {
+                // Remove the file extension and add the scene to the Set
+                const scene = file.substring(0, file.lastIndexOf('.')) || file;
+                sceneSets.add(scene);
+            }
+        });
+
+        // Convert the Set to an Array and send it as JSON
+        res.json([...sceneSets]);
     });
 });
 
-// Custom route to serve video files
-app.get('/uploads/:filename', (req, res) => {
-    const filename = req.params.filename;
-    const videoPath = path.join(__dirname, 'uploads', filename);
 
-    console.log('Attempting to locate video file at:', videoPath);
+app.get('/get-media-info/:scenename', async (req, res) => {
+    const scenename = req.params.scenename;
+    const uploadsDir = path.join(__dirname, '..', 'uploads');
+    let mediaInfo: {
+        video: string | null;
+        images: string[];
+    } = { video: null, images: [] };
 
-    // Check if the file exists
-    fs.access(videoPath, fs.constants.F_OK, (err) => {
-        if (err) {
-            res.status(404).send('File not found.');
-            return;
+    try {
+        const filesAndDirs = await readdir(uploadsDir);
+
+        // Check for a video file matching the scenename
+        var videoExtensions = ['.mp4', '.avi', '.mkv', '.mov', '.wmv'];
+        const videoFile = filesAndDirs.find(file => file.startsWith(scenename) && file.endsWith('.mp4'));
+        if (videoFile) {
+            mediaInfo.video = path.join('uploads', videoFile);
         }
-        
-        // Stream the file to the response
-        const fileStream = fs.createReadStream(videoPath);
-        fileStream.pipe(res);
-    });
+
+        // Check if there's a directory matching the scenename and list images if it exists
+        if (filesAndDirs.includes(scenename)) {
+            const imagesDir = path.join(uploadsDir, scenename, 'images');
+            const imageFiles = await readdir(imagesDir);
+            mediaInfo.images = imageFiles.filter(file => /\.(jpg|jpeg|png)$/i.test(file))
+                                         .map(image => path.join('uploads', scenename, 'images', image));
+        }
+        res.json(mediaInfo);
+    } catch (error) {
+        console.error('Failed to fetch media info:', error);
+        res.status(500).send('Internal Server Error');
+    }
 });
 
 // Custom route to invoke preprocess script
-app.get('/preprocess-video', (req, res) => {
+app.get('/run-preprocessing', (req, res) => {
 
-    const { filename, max_frames } = req.query;
+    const { scenename, max_frames } = req.query;
+    const filename = String(scenename) + '.mp4'
 
     // Assuming the shell script is located in the scripts folder
     const scriptPath = path.join(__dirname, 'scripts', 'pre_process.sh');

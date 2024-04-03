@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <style>
+      /* Define styles for the video player */
+      #videoPlayer {
+        width: 480px; /* Set the width to desired smaller size */
+        height: 270px; /* Set the height to desired smaller size */
+      }
+
+      /* Define styles for the selected file name */
+      #sceneList a {
+        font-size: 16px; /* Set the default font size */
+      }
+
+      /* Style for selected file */
+      #sceneList a.selected {
+        font-weight: bold; /* Make the font bold */
+        font-size: 32px; /* Increase font size for selected file */
+      }
+
+      /* Style for processing icon */
+      #processingIcon {
+        display: none; /* Initially hide the processing icon */
+      }
+    </style>
+  </head>
+  <body>
+    <h2 style="font-size: 36px; font-weight: bold; font-family: Arial, sans-serif; color:#3d0be1;">3D Reconstruction Dashboard</h2>
+
+    <!-- Form to handle file upload -->
+    <form id="uploadForm" action="/upload" method="post" enctype="multipart/form-data">
+      <!-- File input -->
+      <input type="file" name="file" id="file" accept="video/*" style="display: none;">
+      <!-- Upload button -->
+      <button type="button" id="UploadFileButton">Upload Scenes</button>
+
+      <!-- Frame Count Input -->
+      <label for="maxFrameCount">Max Frame Count:</label>
+      <input type="number" id="maxFrameCount" name="maxFrameCount" min="1" value="380" style="margin: 10px 0;">
+
+      <!-- Progress bar -->
+      <progress id="progressBar" value="0" max="100" style="width: 100%; display: none;"></progress>
+    </form>
+
+    <video id="videoPlayer" controls>
+      Your browser does not support the video tag.
+    </video>
+    <div id="mediaContainer"></div>
+
+    <h2>Uploaded Scene List</h2>
+    <div id="sceneList"></div>
+
+    <button id="RunPreprocessingButton">Run Preprocessing</button>
+    <button id="RunTrainingButton">Run Training</button>
+    <button id="RunMeshingButton">Extract Mesh</button>
+    <img id="preprocessingIcon" src="/preprocess_progress.gif" alt="Preprocessing..." style="display: none;">
+    <img id="trainingIcon" src="/train_3dgs_progress.gif" alt="Training..." style="display: none;">
+    <img id="meshingIcon" src="/mesh_progress.gif" alt="Meshing..." style="display: none;">
+
+    <script>
+      document.addEventListener('DOMContentLoaded', function() {
+        // Fetch and display uploaded Scene List
+        updateSceneList();
+
+        // Trigger file upload dialog when UploadFileButton is clicked
+        document.querySelector('#UploadFileButton').addEventListener('click', function() {
+          document.querySelector('#file').click();
+        });
+
+        // Add event listener for file input change
+        document.querySelector('#file').addEventListener('change', function() {
+          uploadFile(this.files[0]);
+        });
+
+        // Add event listener for preprocess video button click
+        document.querySelector('#RunPreprocessingButton').addEventListener('click', function() {
+          var selectedFile = document.querySelector('#sceneList a.selected');
+          if (selectedFile) {
+            var filename = selectedFile.textContent;
+            const max_frames = document.getElementById('maxFrameCount').value;
+            runPreprocessing(filename, max_frames);
+          } else {
+            alert('No file selected.');
+          }
+        });
+
+        // Add event listener for run script button click
+        document.querySelector('#RunTrainingButton').addEventListener('click', function() {
+          var selectedFile = document.querySelector('#sceneList a.selected');
+          if (selectedFile) {
+            var scenename = selectedFile.textContent;
+            runTrainning(scenename);
+          } else {
+            alert('No file selected.');
+          }
+        });
+      });
+
+      // Function to update the list of uploaded scene list
+      function updateSceneList() {
+        var sceneList = document.querySelector('#sceneList');
+
+        // Clear existing file list
+        sceneList.innerHTML = '';
+
+        // Fetch list of uploaded scene from the server
+        fetch('/sceneList')
+          .then(response => response.json())
+          .then(files => {
+            files.forEach(file => {
+              var link = document.createElement('a');
+              link.href = '#';
+              link.textContent = file;
+              link.onclick = function() {
+                displayMedia(file);
+              };
+
+              var paragraph = document.createElement('p');
+              paragraph.appendChild(link);
+
+              sceneList.appendChild(paragraph);
+            });
+          })
+          .catch(error => {
+            console.error('Error fetching file list:', error);
+          });
+      }
+
+      // Function to upload file to the server
+      function uploadFile(file) {
+        var formData = new FormData();
+        formData.append('file', file);
+
+        var progressBar = document.querySelector('#progressBar');
+        progressBar.style.display = 'block';
+
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', '/upload', true);
+
+        xhr.upload.onprogress = function(event) {
+          if (event.lengthComputable) {
+            var percentComplete = (event.loaded / event.total) * 100;
+            progressBar.value = percentComplete;
+          }
+        };
+
+        xhr.onload = function() {
+          if (xhr.status == 200) {
+            alert('File uploaded successfully.');
+            updateSceneList();
+          } else {
+            alert('An error occurred while uploading the file.');
+          }
+          progressBar.style.display = 'none';
+        };
+
+        xhr.onerror = function() {
+          console.error('Error uploading file.');
+          alert('An error occurred while uploading the file.');
+          progressBar.style.display = 'none';
+        };
+
+        xhr.send(formData);
+      }
+
+
+      function displayMedia(scenename) {
+        fetch(`/get-media-info/${scenename}`)
+          .then(response => response.json())
+          .then(mediaInfo => {
+            const videoPlayer = document.querySelector('#videoPlayer');
+            const mediaContainer = document.querySelector('#mediaContainer'); // Assuming this is the container for the image
+
+            // Clear previous media
+            if (videoPlayer) { // Check if mediaContainer is not null
+              videoPlayer.style.display = 'none';
+            } else {
+              console.error('videoPlayer element not found');
+            }
+            if (mediaContainer) { // Check if mediaContainer is not null
+              mediaContainer.innerHTML = ''; // Remove any existing image
+            } else {
+              console.error('mediaContainer element not found');
+            }
+
+            // Handle video
+            if (mediaInfo.video) {
+              videoPlayer.style.display = ''; // Show video player
+              // Remove any existing source elements
+              while (videoPlayer.firstChild) {
+                  videoPlayer.removeChild(videoPlayer.firstChild);
+              }
+              // Create a new source element for the video
+              const sourceElement = document.createElement('source');
+              sourceElement.src = mediaInfo.video;
+              sourceElement.type = 'video/mp4'; // Adjust the type if necessary
+              videoPlayer.appendChild(sourceElement);
+              videoPlayer.load(); // Load the new video source
+            }
+
+            // Handle image
+            if (mediaInfo.images && !mediaInfo.video) { // Only display image if there's no video
+              // Create an img element if it doesn't already exist
+              let img = document.querySelector('#mediaContainer img');
+              if (!img) {
+                img = document.createElement('img');
+                img.id = 'videoPlayer'; // Apply the same ID to use the defined styles
+                document.getElementById('mediaContainer').appendChild(img); // Add the img element to the container
+              }
+
+              let currentImageIndex = 0; // Start with the first image
+
+              // Function to update the image source
+              const updateImage = () => {
+                if (currentImageIndex >= mediaInfo.images.length) {
+                    currentImageIndex = 0; // Loop back to the first image
+                }
+                img.src = mediaInfo.images[currentImageIndex]; // Update the image source
+                currentImageIndex++; // Move to the next image
+              };
+
+              // Initially set the first image
+              updateImage();
+
+              // Change the image every 2 seconds (2000 milliseconds). Adjust the interval as needed.
+              const intervalId = setInterval(updateImage, 2000);
+
+              // Optional: Clear the interval when navigating away from the page or when it's no longer needed
+              // This prevents the interval from continuing indefinitely in the background
+              // window.addEventListener('beforeunload', () => clearInterval(intervalId));
+
+            }
+        })
+        .catch(error => {
+          console.error('Error fetching media information:', error);
+        });
+
+        var sceneList = document.querySelector('#sceneList');
+        var selectedFile = sceneList.querySelector('.selected');
+        if (selectedFile) {
+          selectedFile.classList.remove('selected');
+        }
+        var fileLink = Array.from(sceneList.getElementsByTagName('a')).find(link => link.textContent === scenename);
+        fileLink.classList.add('selected');
+      }
+
+      // Function to preprocess selected video
+      function runPreprocessing(scenename, max_frames) {
+        var preprocessingIcon = document.querySelector('#preprocessingIcon');
+        preprocessingIcon.style.display = 'inline';
+
+        var preprocessButton = document.querySelector('#RunPreprocessingButton');
+        preprocessButton.style.color = "#777777";
+        preprocessButton.style.border = 'solid';
+        preprocessButton.disabled = true; // Disable the button while processing
+
+        var trainingButton = document.querySelector('#RunTrainingButton');
+        trainingButton.disabled = true;
+
+        fetch(`/run-preprocessing?scenename=${scenename}&max_frames=${max_frames}`)
+          .then(response => {
+            if (response.ok) {
+              alert('Preprocess video successfully!');
+              preprocessingIcon.style.display = 'none';
+              preprocessButton.disabled = false;
+              trainingButton.disabled = false;
+            } else {
+              alert('Error invoking preprocess.');
+              preprocessingIcon.style.display = 'none';
+              preprocessButton.disabled = false;
+              trainingButton.disabled = false;
+            }
+          })
+          .catch(error => {
+            console.error('Error invoking preprocess:', error);
+            alert('Error invoking preprocess.');
+            preprocessingIcon.style.display = 'none';
+            preprocessButton.disabled = false;
+            trainingButton.disabled = false;
+          });
+      }
+
+      // Function to run trainning script on the server
+      function runTrainning(scenename) {
+        var trainingIcon = document.querySelector('#trainingIcon');
+        trainingIcon.style.display = 'inline';
+
+        var preprocessButton = document.querySelector('#RunPreprocessingButton');
+        preprocessButton.disabled = true;
+
+        var trainingButton = document.querySelector('#RunTrainingButton');
+        trainingButton.style.color = "#777777";
+        trainingButton.style.border = 'solid';
+        trainingButton.disabled = true;
+
+        fetch(`/run-trainning?scenename=${scenename}`)
+          .then(response => {
+            if (response.ok) {
+              trainingIcon.style.display = 'none';
+              preprocessButton.disabled = false;
+              trainingButton.disabled = false;
+              alert('Run trainning successfully!');
+            } else {
+              alert('Error invoking trainning.');
+              trainingIcon.style.display = 'none';
+              preprocessButton.disabled = false;
+              trainingButton.disabled = false;
+            }
+          })
+          .catch(error => {
+            console.error('Error invoking trainning:', error);
+            alert('Error invoking trainning.');
+            trainingIcon.style.display = 'none';
+            preprocessButton.disabled = false;
+            trainingButton.disabled = false;
+          });
+      }
+
+    </script>
+  </body>
+</html>
