@@ -2,13 +2,9 @@ import express from 'express';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
-const { execSync } = require('child_process');
-import { existsSync, mkdirSync } from 'fs';
 
 import { promisify } from 'util';
 const readdir = promisify(fs.readdir);
-
-import * as unzipper from 'unzipper';
 
 const app = express();
 
@@ -27,43 +23,84 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Serve uploaded files from the "uploads" directory directly
 app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
 
-app.post('/upload', upload.single('file'), (req, res) => {
+app.post('/upload_files', upload.single('file'), (req, res) => {
+    if (!req.file) {
+        return res.status(400).send('No file was uploaded.');
+    }
+
     if (req.file && req.file.filename) {
         const uploadedFilePath = `uploads/${req.file.filename}`;
 
-        console.log('upload file:', uploadedFilePath);
-        console.log('file mimetype:', req.file.mimetype);
-
         if (req.file.mimetype === 'application/zip' || req.file.mimetype === 'application/x-zip-compressed') {
             // Extract zip file
-            const extractPath = path.join('uploads', req.file.filename.replace('.zip', ''), 'images');
-            console.log('extraction path:', extractPath);
-            // Check if the extraction path exists, create it if it doesn't
-            if (!existsSync(extractPath)) {
-                mkdirSync(extractPath, { recursive: true });
-            }
-            try {
-                // Construct the command to unzip the file
-                const zipFile = path.join('uploads', req.file.filename);
-                const command = `unzip -j -o "${zipFile}" -d "${extractPath}"`;
-                console.log("zip file:", zipFile);
-                console.log("extractiong path:", extractPath);
-                // Execute the command synchronously
-                execSync(command);
-              
-                // At this point, the extraction is complete, and you can proceed
-                console.log('Extraction complete');
-                // Get list of extracted images
-                const extractedImages = fs.readdirSync(extractPath);
+            const scenePath = path.join('uploads', req.file.filename.replace('.zip', ''));
+            const extractPath = path.join(scenePath, 'images');
 
-                // Send response with list of extracted images
-                res.json({ extractedImages });
-              } catch (error) {
-                console.error('Error extracting zip file:', error);
-                res.status(500).send('Error extracting zip file.');
-              }
+            // Assuming the shell script is located in the scripts folder
+            const scriptPath = path.join(__dirname, 'scripts', 'process_images.sh');
+
+            // Assuming you are using child_process to execute the shell script
+            const { spawn } = require('child_process');
+            console.log(`preprocess image script:${scriptPath}, scene:${scenePath}`);
+            const shell = spawn('sh', [scriptPath, scenePath]);
+
+            shell.stdout.on('data', (data: any) => {
+                console.log(`Preprocess image output: ${data}`);
+            });
+
+            shell.stderr.on('data', (data: any) => {
+                const message = data.toString();
+                if (message.toLowerCase().includes('error')) {
+                    console.error(`Preprocess image error: ${message}`);
+                } else {
+                    console.log(`Preprocess image message: ${message}`);
+                }
+            });
+
+            shell.on('close', (code: any) => {
+                console.log(`Preprocess image exited with code ${code}`);
+                if (code === 0) {
+                    const extractedImages = fs.readdirSync(extractPath);
+                    // Send response with list of extracted images
+                    res.json({ extractedImages });
+                } else {
+                    res.status(500).send('Error preprocess image.');
+                }
+            });
+        } else if (['video/mp4', 'video/avi', 'video/mpeg', 'video/quicktime', 'video/x-ms-wmv', 'video/x-msvideo', 'video/x-flv', 'video/webm', 'video/ogg'].includes(req.file.mimetype)) {
+            const scenePath = path.join('uploads', req.file.filename);
+            // Assuming the shell script is located in the scripts folder
+            const scriptPath = path.join(__dirname, 'scripts', 'process_video.sh');
+            console.log(`preprocess video script:${scriptPath}, filename:${scenePath}`);
+
+            // Assuming you are using child_process to execute the shell script
+            const { spawn } = require('child_process');
+            const shell = spawn('sh', [scriptPath, scenePath, req.body.maxFrames]);
+
+            shell.stdout.on('data', (data: any) => {
+                console.log(`Preprocess video output: ${data}`);
+            });
+
+            shell.stderr.on('data', (data: any) => {
+                const message = data.toString();
+                if (message.toLowerCase().includes('error')) {
+                    console.error(`Preprocess video error: ${message}`);
+                } else {
+                    console.log(`Preprocess video message: ${message}`);
+                }
+            });
+
+            shell.on('close', (code: any) => {
+                console.log(`Preprocess video exited with code ${code}`);
+                if (code === 0) {
+                    console.log('Video file processed successfully.');
+                    res.json({ filePath: uploadedFilePath });
+                } else {
+                    res.status(500).send('Error preprocess video.');
+                }
+            });
         } else {
-            res.json({ filePath: uploadedFilePath });
+            return res.status(400).send('The file format is not supported.');
         }
     } else {
         return res.status(400).send('No file was uploaded.');
@@ -72,7 +109,7 @@ app.post('/upload', upload.single('file'), (req, res) => {
 
 
 // Endpoint to get list of uploaded scene files
-app.get('/sceneList', (req, res) => {
+app.get('/update_scene_list', (req, res) => {
     const fs = require('fs');
     const path = require('path');
     fs.readdir('uploads/', (err: NodeJS.ErrnoException | null, files: string[]) => {
@@ -98,7 +135,7 @@ app.get('/sceneList', (req, res) => {
 });
 
 
-app.get('/get-media-info/:scenename', async (req, res) => {
+app.get('/get_media_info/:scenename', async (req, res) => {
     const scenename = req.params.scenename;
     const uploadsDir = path.join(__dirname, '..', 'uploads');
     let mediaInfo: {
@@ -131,45 +168,44 @@ app.get('/get-media-info/:scenename', async (req, res) => {
 });
 
 // Custom route to invoke preprocess script
-app.get('/run-preprocessing', (req, res) => {
+app.get('/run_preprocessing', (req, res) => {
 
-    const { scenename, max_frames } = req.query;
-    const filename = String(scenename) + '.mp4'
-
+    const { scenename } = req.query;
+    const scenePath = path.join('uploads', String(scenename))
     // Assuming the shell script is located in the scripts folder
-    const scriptPath = path.join(__dirname, 'scripts', 'pre_process.sh');
+    const scriptPath = path.join(__dirname, 'scripts', 'process_colmap.sh');
 
     // Assuming you are using child_process to execute the shell script
     const { spawn } = require('child_process');
-    console.log(`preprocess video script:${scriptPath}, filename:${filename}`);
-    const shell = spawn('sh', [scriptPath, filename, max_frames]);
+    console.log(`preprocess image script:${scriptPath}, scenePath:${scenePath}, scenename:${scenename}`);
+    const shell = spawn('sh', [scriptPath, String(scenePath)]);
 
     shell.stdout.on('data', (data: any) => {
-        console.log(`Preprocess video output: ${data}`);
+        console.log(`Preprocess image output: ${data}`);
     });
 
     shell.stderr.on('data', (data: any) => {
         const message = data.toString();
         if (message.toLowerCase().includes('error')) {
-            console.error(`Preprocess video error: ${message}`);
+            console.error(`Preprocess image error: ${message}`);
         } else {
-            console.log(`Preprocess video message: ${message}`);
+            console.log(`Preprocess image message: ${message}`);
         }
     });
 
     shell.on('close', (code: any) => {
-        console.log(`Preprocess video exited with code ${code}`);
+        console.log(`Preprocess image exited with code ${code}`);
         if (code === 0) {
-            res.status(200).send('Preprocess video executed successfully.');
+            res.status(200).send('Preprocess image executed successfully.');
         } else {
-            res.status(500).send('Error preprocess video.');
+            res.status(500).send('Error preprocess image.');
         }
     });
 });
 
 
 // Endpoint to run the shell script
-app.get('/run-trainning', (req, res) => {
+app.get('/run_trainning', (req, res) => {
 
     const { scenename } = req.query;
     const defaultModelPath = '/gsplt/gaussian-splatting'; // Replace this with the actual absolute path to your model1 directory
