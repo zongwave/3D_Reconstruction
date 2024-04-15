@@ -21,6 +21,14 @@ nvm install v20.10.0
 
 ```
 
+### install dependencies
+```
+sudo apt install colmap
+
+sudo apt install imagemagick
+
+```
+
 ### install & run gs webserivce
 ```
 cd gs_webservice

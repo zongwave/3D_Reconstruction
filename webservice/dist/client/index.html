@@ -28,12 +28,19 @@
   <body>
     <h2 style="font-size: 36px; font-weight: bold; font-family: Arial, sans-serif; color:#3d0be1;">3D Reconstruction Dashboard</h2>
 
+    <button id="RunPreprocessingButton">Run Preprocessing</button>
+    <button id="RunTrainingButton">Run Training</button>
+    <button id="RunMeshingButton">Extract Mesh</button>
+    <img id="preprocessingIcon" src="/preprocess_progress.gif" alt="Preprocessing..." style="display: none;">
+    <img id="trainingIcon" src="/train_3dgs_progress.gif" alt="Training..." style="display: none;">
+    <img id="meshingIcon" src="/mesh_progress.gif" alt="Meshing..." style="display: none;">
+
     <!-- Form to handle file upload -->
-    <form id="uploadForm" action="/upload-files" method="post" enctype="multipart/form-data">
+    <form id="uploadForm" action="/upload_scenes" method="post" enctype="multipart/form-data">
       <!-- File input -->
       <input type="file" name="file" id="file" accept="video/*,.zip" style="display: none;">
       <!-- Upload button -->
-      <button type="button" id="UploadFileButton">Upload Scenes</button>
+      <button type="button" id="uploadSceneButton">Upload Scenes</button>
 
       <!-- Frame Count Input -->
       <label for="maxFrameCount">Max Frame Count:</label>
@@ -51,34 +58,29 @@
     <h2>Uploaded Scene List</h2>
     <div id="sceneList"></div>
 
-    <button id="RunPreprocessingButton">Run Preprocessing</button>
-    <button id="RunTrainingButton">Run Training</button>
-    <button id="RunMeshingButton">Extract Mesh</button>
-    <img id="preprocessingIcon" src="/preprocess_progress.gif" alt="Preprocessing..." style="display: none;">
-    <img id="trainingIcon" src="/train_3dgs_progress.gif" alt="Training..." style="display: none;">
-    <img id="meshingIcon" src="/mesh_progress.gif" alt="Meshing..." style="display: none;">
+    <script type="module" src="bundle.js"></script>
 
     <script>
       document.addEventListener('DOMContentLoaded', function() {
         // Fetch and display uploaded Scene List
         updateSceneList();
 
-        // Trigger file upload dialog when UploadFileButton is clicked
-        document.querySelector('#UploadFileButton').addEventListener('click', function() {
+        // Trigger file upload dialog when uploadSceneButton is clicked
+        document.querySelector('#uploadSceneButton').addEventListener('click', function() {
           document.querySelector('#file').click();
         });
 
         // Add event listener for file input change
         document.querySelector('#file').addEventListener('change', function() {
-          uploadFile(this.files[0]);
+          uploadScene(this.files[0]);
         });
 
         // Add event listener for preprocess video button click
         document.querySelector('#RunPreprocessingButton').addEventListener('click', function() {
-          var selectedFile = document.querySelector('#sceneList a.selected');
-          if (selectedFile) {
-            var filename = selectedFile.textContent;
-            runPreprocessing(filename);
+          var selectedScene = document.querySelector('#sceneList a.selected');
+          if (selectedScene) {
+            var scene = selectedScene.textContent;
+            runPreprocessing(scene);
           } else {
             alert('No file selected.');
           }
@@ -86,10 +88,10 @@
 
         // Add event listener for run script button click
         document.querySelector('#RunTrainingButton').addEventListener('click', function() {
-          var selectedFile = document.querySelector('#sceneList a.selected');
-          if (selectedFile) {
-            var scenename = selectedFile.textContent;
-            runTrainning(scenename);
+          var selectedScene = document.querySelector('#sceneList a.selected');
+          if (selectedScene) {
+            var scene = selectedScene.textContent;
+            runTraining(scene);
           } else {
             alert('No file selected.');
           }
@@ -127,7 +129,7 @@
       }
 
       // Function to upload file to the server
-      function uploadFile(file) {
+      function uploadScene(file) {
         var formData = new FormData();
         formData.append('file', file);
 
@@ -139,7 +141,7 @@
         progressBar.style.display = 'block';
 
         var xhr = new XMLHttpRequest();
-        xhr.open('POST', '/upload_files', true);
+        xhr.open('POST', '/upload_scenes', true);
 
         xhr.upload.onprogress = function(event) {
           if (event.lengthComputable) {
@@ -167,9 +169,8 @@
         xhr.send(formData);
       }
 
-
-      function displayMedia(scenename) {
-        fetch(`/get_media_info/${scenename}`)
+      function displayMedia(sceneName) {
+        fetch(`/get_media_info/${sceneName}`)
           .then(response => response.json())
           .then(mediaInfo => {
             const videoPlayer = document.querySelector('#videoPlayer');
@@ -244,12 +245,12 @@
         if (selectedFile) {
           selectedFile.classList.remove('selected');
         }
-        var fileLink = Array.from(sceneList.getElementsByTagName('a')).find(link => link.textContent === scenename);
+        var fileLink = Array.from(sceneList.getElementsByTagName('a')).find(link => link.textContent === sceneName);
         fileLink.classList.add('selected');
       }
 
       // Function to preprocess selected video
-      function runPreprocessing(scenename) {
+      function runPreprocessing(scene) {
         var preprocessingIcon = document.querySelector('#preprocessingIcon');
         preprocessingIcon.style.display = 'inline';
 
@@ -261,7 +262,8 @@
         var trainingButton = document.querySelector('#RunTrainingButton');
         trainingButton.disabled = true;
 
-        fetch(`/run_preprocessing?scenename=${scenename}`)
+        console.log("runPreprocess scene:", scene);
+        fetch(`/run_preprocessing?scene=${scene}`)
           .then(response => {
             if (response.ok) {
               alert('Preprocess video successfully!');
@@ -284,8 +286,9 @@
           });
       }
 
-      // Function to run trainning script on the server
-      function runTrainning(scenename) {
+      // Function to run training script on the server
+      function runTraining(scene) {
+
         var trainingIcon = document.querySelector('#trainingIcon');
         trainingIcon.style.display = 'inline';
 
@@ -297,23 +300,23 @@
         trainingButton.style.border = 'solid';
         trainingButton.disabled = true;
 
-        fetch(`/run_trainning?scenename=${scenename}`)
+        fetch(`/run_training?scene=${scene}`)
           .then(response => {
             if (response.ok) {
               trainingIcon.style.display = 'none';
               preprocessButton.disabled = false;
               trainingButton.disabled = false;
-              alert('Run trainning successfully!');
+              alert('Run training successfully!');
             } else {
-              alert('Error invoking trainning.');
+              alert('Error invoking training.');
               trainingIcon.style.display = 'none';
               preprocessButton.disabled = false;
               trainingButton.disabled = false;
             }
           })
           .catch(error => {
-            console.error('Error invoking trainning:', error);
-            alert('Error invoking trainning.');
+            console.error('Error invoking training:', error);
+            alert('Error invoking training.');
             trainingIcon.style.display = 'none';
             preprocessButton.disabled = false;
             trainingButton.disabled = false;
