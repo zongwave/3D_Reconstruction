@@ -58,6 +58,12 @@
     <h2>Uploaded Scene List</h2>
     <div id="sceneList"></div>
 
+    <div>
+      <button id="loadModelButton">Load Model</button>
+    </div>
+
+    <div id="errorMessage" style="color: red;"></div>
+
     <script type="module" src="bundle.js"></script>
 
     <script>
@@ -96,6 +102,7 @@
             alert('No file selected.');
           }
         });
+
       });
 
       // Function to update the list of uploaded scene list
