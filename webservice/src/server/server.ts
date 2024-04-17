@@ -21,7 +21,11 @@ class App {
         this.app.use(express.static(path.join(__dirname, '..')));
         this.app.use(express.static(path.join(__dirname, '../client')));
         this.app.use(express.static(path.join(__dirname, '../obj')));
+        console.log("__dirname:", __dirname);
 
+        // Serve uploaded files from the "scenes" directory directly
+        this.app.use('/scenes', express.static(path.join(__dirname, '../..', 'scenes')));
+        this.app.use('/scripts', express.static(path.join(__dirname, '../..', 'scripts')));
 
         const sceneStorage = multer.diskStorage({
             destination: function (req, file, cb) {
@@ -36,25 +40,7 @@ class App {
             }
         });
 
-        // Storage configuration for .obj files
-        const objStorage = multer.diskStorage({
-            destination: '../obj/', // Specify the destination folder for .obj files
-            filename: function (req, file, cb) {
-                cb(null, file.originalname);
-            }
-        });
-
         const uploadScene = multer({ storage: sceneStorage });
-        const uploadObj = multer({ storage: objStorage }); // Create multer instance for .obj files
-
-        // Serve static files from the "public" directory
-        this.app.use(express.static(path.join(__dirname, 'public')));
-
-        // Serve uploaded files from the "scenes" directory directly
-        this.app.use('/scenes', express.static(path.join(__dirname, '../..', 'scenes')));
-        this.app.use('/scripts', express.static(path.join(__dirname, '../..', 'scripts')));
-
-        //app.use('/node_modules', express.static(path.join(__dirname, '..', 'node_modules')));
 
         this.app.post('/upload_scenes', uploadScene.single('file'), (req, res) => {
             if (!req.file) {
@@ -138,19 +124,6 @@ class App {
             } else {
                 return res.status(400).send('No file was uploaded.');
             }
-        });
-
-        // New route for uploading .obj files
-        this.app.post('/upload_obj', uploadObj.single('file'), (req, res) => {
-            if (!req.file) {
-                return res.status(400).send('No .obj file was uploaded.');
-            }
-
-            // Assuming 'uploads' is the directory where you store uploaded files
-            const filePath = path.join(__dirname, '../dist/obj', req.file.filename);
-
-            // Send the file path as JSON response
-            res.json({ filePath: filePath });
         });
 
         // Endpoint to get list of uploaded scene files
