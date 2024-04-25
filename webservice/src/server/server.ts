@@ -32,6 +32,11 @@ class App {
                 // Construct the absolute path to the scenes directory
                 const destinationPath = path.join(__dirname, '../../scenes/');
 
+                // Check if the directory exists
+                if (!fs.existsSync(destinationPath)) {
+                    // If the directory does not exist, create it
+                    fs.mkdirSync(destinationPath, { recursive: true });
+                }
                 // Pass the destination path to the callback
                 cb(null, destinationPath);
             },
@@ -225,7 +230,7 @@ class App {
         this.app.get('/run_training', (req, res) => {
             const { scene } = req.query;
 
-            const defaultModelPath = '../../../gaussian-splatting/'; // Replace this with the actual absolute path to your model1 directory
+            const defaultModelPath = path.join(__dirname, '../../../gaussian-splatting/'); // Replace this with the actual absolute path to your model1 directory
             const modelPathArgIndex = process.argv.indexOf('--modelPath');
             const modelPath = modelPathArgIndex !== -1 ? process.argv[modelPathArgIndex + 1] : defaultModelPath;
 
