@@ -18,6 +18,8 @@ class App {
         this.port = port
         this.app = express()
         // Serve static files from the dist directory
+        this.app.use(express.static(path.join(__dirname, '../../public')));
+        this.app.use(express.static(path.join(__dirname, '../../output')));
         this.app.use(express.static(path.join(__dirname, '..')));
         this.app.use(express.static(path.join(__dirname, '../client')));
         this.app.use(express.static(path.join(__dirname, '../obj')));
@@ -228,7 +230,7 @@ class App {
 
         // Endpoint to run the shell script
         this.app.get('/run_training', (req, res) => {
-            const { scene } = req.query;
+            const { scene, iteration } = req.query;
 
             const defaultModelPath = path.join(__dirname, '../../../gaussian-splatting/'); // Replace this with the actual absolute path to your model1 directory
             const modelPathArgIndex = process.argv.indexOf('--modelPath');
@@ -236,7 +238,7 @@ class App {
 
             // Construct the full path to the train.py script
             const scenePath = path.join('scenes', String(scene))
-            console.log(`run_training scene:${scene}, model path:${modelPath}`);
+            console.log(`run_training scene:${scene}, model path:${modelPath}, iteration: ${iteration}`);
             const train_script = path.join(modelPath, 'train.py');
             const scriptPath = path.join(__dirname, '../../scripts', 'run_train.sh');
 
@@ -246,10 +248,12 @@ class App {
             console.log(`train script:${train_script}`);
 
             // Execute the shell script with the modified modelPath
-            const shell = spawn('bash', [scriptPath, train_script, scenePath]);
+            const shell = spawn('bash', [scriptPath, train_script, scenePath, iteration]);
 
+            let output = ''; // Variable to accumulate output data
             shell.stdout.on('data', (data: any) => {
                 console.log(`Run trainning output: ${data}`);
+                output += data.toString(); // Accumulate the output data
             });
 
             shell.stderr.on('data', (data: any) => {
@@ -263,13 +267,52 @@ class App {
 
             shell.on('close', (code: any) => {
                 console.log(`Run trainning exited with code ${code}`);
+
+                const latestModelPath = output;
+
                 if (code === 0) {
-                    res.status(200).send('Run trainning successfully.');
+                    console.log("latestModelPath:", latestModelPath);
+                    res.status(200).json({ latestModelPath, message: 'Run training successfully.' });
                 } else {
-                    res.status(500).send('Error executing run trainning.');
+                    res.status(500).json({ message: 'Error executing run training.' });
                 }
             });
 
+        });
+
+        // Custom route to invoke preprocess script
+        this.app.get('/update_model', (req, res) => {
+            const { scene } = req.query;
+            const scenePath = path.join('scenes', String(scene))
+            // Assuming the shell script is located in the scripts folder
+            const scriptPath = path.join(__dirname, '../../scripts', 'update_models.sh');
+
+            // Assuming you are using child_process to execute the shell script
+            const { spawn } = require('child_process');
+            console.log(`preprocess image script:${scriptPath}, scene:${scene}`);
+            const shell = spawn('bash', [scriptPath, String(scenePath)]);
+
+            shell.stdout.on('data', (data: any) => {
+                console.log(`Update model output: ${data}`);
+            });
+
+            shell.stderr.on('data', (data: any) => {
+                const message = data.toString();
+                if (message.toLowerCase().includes('error')) {
+                    console.error(`Update model error: ${message}`);
+                } else {
+                    console.log(`Update model message: ${message}`);
+                }
+            });
+
+            shell.on('close', (code: any) => {
+                console.log(`Update model exited with code ${code}`);
+                if (code === 0) {
+                    res.status(200).send('Update model successfully.');
+                } else {
+                    res.status(500).send('Update model.');
+                }
+            });
         });
 
         this.server = new http.Server(this.app)

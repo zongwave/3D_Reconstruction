@@ -3,25 +3,20 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls'
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader';
 import { MTLLoader } from 'three/examples/jsm/loaders/MTLLoader';
 
-const scene = new THREE.Scene()
 
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000)
 camera.position.z = 2
 
+const renderWidth = 800
+const renderHeight = 600
+
 const renderer = new THREE.WebGLRenderer()
-renderer.setSize(window.innerWidth, window.innerHeight)
+//renderer.setSize(window.innerWidth, window.innerHeight)
+renderer.setSize(renderWidth, renderHeight)
+
 document.body.appendChild(renderer.domElement)
 
 const controls = new OrbitControls(camera, renderer.domElement)
-
-const box = new THREE.BoxGeometry()
-const material = new THREE.MeshBasicMaterial({
-    color: 0xff00ff,
-    wireframe: true,
-})
-
-const cube = new THREE.Mesh(box, material)
-scene.add(cube)
 
 // Listen for button click to load the model
 document.getElementById('loadModelButton')!.addEventListener('click', () => {
@@ -35,9 +30,52 @@ document.getElementById('loadModelButton')!.addEventListener('click', () => {
     }
 });
 
+const scene = initializeScene();
+
+function initializeScene() {
+    const scene = new THREE.Scene();
+
+    // Setting the background color of the scene
+    scene.background = new THREE.Color(0xaaaaaa); // Light grey background
+
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.z = 2;
+
+    const renderer = new THREE.WebGLRenderer();
+    //renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setSize(renderWidth, renderHeight)
+
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+
+    // Adding ambient light
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.5); // soft white light
+    scene.add(ambientLight);
+
+    // Additional directional light
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.5);
+    directionalLight.position.set(1, 1, 1);
+    scene.add(directionalLight);
+
+    return scene;
+}
+
+function drawAxes(length = 100) {
+    // Create axes helper
+    const axesHelper = new THREE.AxesHelper(length);
+    scene.add(axesHelper);
+}
+
+
+let currentLoadedObject: any;
 // Function to load the model
 function loadModel(sceneName: string) {
-    // Create a new MTLLoader
+    // Check if there is a previously loaded object and remove it from the scene
+    if (currentLoadedObject !== null) {
+        scene.remove(currentLoadedObject);
+        currentLoadedObject = null; // Reset the variable
+    }
 
     const modelPath = `obj/${sceneName}/`;
     const mtlLoader = new MTLLoader();
@@ -53,6 +91,7 @@ function loadModel(sceneName: string) {
         console.log("model path:", modelPath);
         console.log("scene name", sceneName);
         objLoader.load(`${sceneName}.obj`, function(object) {
+            currentLoadedObject = object; // Keep track of the loaded object
             scene.add(object); // Add the loaded object to the scene
             object.position.set(0, 0, 0);
             object.scale.set(0.15, 0.15, 0.15);
@@ -61,6 +100,8 @@ function loadModel(sceneName: string) {
             scene.add(light);
 
             animate(object);
+            // Draw axes after adding the object
+            drawAxes();
         }, function(xhr) {
                 // Progress callback
                 if (xhr.lengthComputable) {
@@ -82,7 +123,9 @@ window.addEventListener('resize', onWindowResize, false)
 function onWindowResize() {
     camera.aspect = window.innerWidth / window.innerHeight
     camera.updateProjectionMatrix()
-    renderer.setSize(window.innerWidth, window.innerHeight)
+    //renderer.setSize(window.innerWidth, window.innerHeight)
+    renderer.setSize(renderWidth, renderHeight)
+
     render()
 }
 
@@ -91,12 +134,11 @@ function animate(objModel: THREE.Object3D | null) {
     // Check if the model is loaded
     if (objModel) {
         // Apply rotation to the model
-        objModel.rotation.x += 0.01;
-        objModel.rotation.y += 0.01;
-    }
-    cube.rotation.x += 0.01
-    cube.rotation.y += 0.01
+        objModel.rotation.x += 0.001;
+        objModel.rotation.y += 0.001;
+        //objModel.rotation.z += 0.001;
 
+    }
     controls.update()
 
     render()

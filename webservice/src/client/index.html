@@ -8,6 +8,20 @@
         height: 270px; /* Set the height to desired smaller size */
       }
 
+      #mediaContainer {
+        width: 100%; /* Adjust based on your requirements */
+        height: auto; /* Adjust based on your requirements */
+        display: flex; /* Use flexbox to center the image */
+        justify-content: center; /* Center horizontally */
+        align-items: center; /* Center vertically */
+      }
+
+      .videoPlayerImage {
+        max-width: 100%; /* Ensure the image is not wider than the container */
+        max-height: 100%; /* Ensure the image is not taller than the container */
+        object-fit: contain; /* Maintain aspect ratio and fit within the content box */
+      }
+
       /* Define styles for the selected file name */
       #sceneList a {
         font-size: 16px; /* Set the default font size */
@@ -46,6 +60,10 @@
       <label for="maxFrameCount">Max Frame Count:</label>
       <input type="number" id="maxFrameCount" name="maxFrameCount" min="1" value="380" style="margin: 10px 0;">
 
+      <!-- Frame Count Input -->
+      <label for="maxTrainIteration">Max Train Iteration:</label>
+      <input type="number" id="maxTrainIteration" name="maxTrainIteration" min="100" value="30000" style="margin: 10px 0;">
+
       <!-- Progress bar -->
       <progress id="progressBar" value="0" max="100" style="width: 100%; display: none;"></progress>
     </form>
@@ -60,11 +78,14 @@
 
     <div>
       <button id="loadModelButton">Load Model</button>
+      <button id="reloadPlayCanvasButton">Reload PlayCanvas</button>
     </div>
 
     <div id="errorMessage" style="color: red;"></div>
 
     <script type="module" src="bundle.js"></script>
+
+    <iframe id="playcanvas-iframe" src="/render/index.html" width="800" height="600"></iframe>
 
     <script>
       document.addEventListener('DOMContentLoaded', function() {
@@ -88,7 +109,7 @@
             var scene = selectedScene.textContent;
             runPreprocessing(scene);
           } else {
-            alert('No file selected.');
+            alert('No scene selected.');
           }
         });
 
@@ -99,9 +120,22 @@
             var scene = selectedScene.textContent;
             runTraining(scene);
           } else {
-            alert('No file selected.');
+            alert('No scene selected.');
           }
         });
+      });
+
+      document.querySelector('#reloadPlayCanvasButton').addEventListener('click', function() {
+        var selectedScene = document.querySelector('#sceneList a.selected');
+        if (selectedScene) {
+          var scene = selectedScene.textContent;
+          var modelPath = updateModelPathForScene(scene);
+          console.log(`getLatestModePath scene: ${scene}, modelPath: ${modelPath}`);
+          reloadPlayCanvas();
+          console.log('Reloading PlayCanvas...');
+        } else {
+          alert('No scene selected.');
+        }
 
       });
 
@@ -116,23 +150,51 @@
         fetch('/update_scene_list')
           .then(response => response.json())
           .then(files => {
-            files.forEach(file => {
+            files.forEach(scene => {
               var link = document.createElement('a');
               link.href = '#';
-              link.textContent = file;
+              link.textContent = scene;
+
               link.onclick = function() {
-                displayMedia(file);
+                displayMedia(scene);
               };
 
               var paragraph = document.createElement('p');
               paragraph.appendChild(link);
-
               sceneList.appendChild(paragraph);
             });
           })
           .catch(error => {
             console.error('Error fetching file list:', error);
           });
+      }
+
+      function updateModelPathForScene(sceneName, latestModelPath) {
+        // Get all scene elements in the sceneList
+        const sceneElements = document.querySelectorAll('#sceneList a');
+
+        // Iterate over each scene element
+        sceneElements.forEach((sceneElement) => {
+          // Check if the scene element's text content matches the given sceneName
+          if (sceneElement.textContent === sceneName) {
+            sceneElement.setAttribute('data-latest-model-path', latestModelPath);
+            console.log(`Updated latestModelPath for ${sceneName}: ${latestModelPath}`);
+
+            fetch(`/update_model?scene=${sceneName}`)
+              .then(response => {
+                if (!response.ok) {
+                  throw new Error('Network response was not ok');
+                }
+                return response.text();
+            })
+            .then(data => {
+              console.log('Update Model successfully!');
+            })
+            .catch(error => {
+              console.error('Error invoking update model:', error);
+            });
+          }
+        });
       }
 
       // Function to upload file to the server
@@ -176,7 +238,7 @@
         xhr.send(formData);
       }
 
-      function displayMedia(sceneName) {
+      function displayMedia(sceneName, gsModel) {
         fetch(`/get_media_info/${sceneName}`)
           .then(response => response.json())
           .then(mediaInfo => {
@@ -217,6 +279,7 @@
               if (!img) {
                 img = document.createElement('img');
                 img.id = 'videoPlayer'; // Apply the same ID to use the defined styles
+                img.className = 'videoPlayerImage'; // Use a class instead of an ID
                 document.getElementById('mediaContainer').appendChild(img); // Add the img element to the container
               }
 
@@ -254,6 +317,11 @@
         }
         var fileLink = Array.from(sceneList.getElementsByTagName('a')).find(link => link.textContent === sceneName);
         fileLink.classList.add('selected');
+      }
+
+      function reloadPlayCanvas() {
+          const iframe = document.getElementById('playcanvas-iframe');
+          iframe.contentWindow.location.reload(true); // Force reload without cache
       }
 
       // Function to preprocess selected video
@@ -307,27 +375,29 @@
         trainingButton.style.border = 'solid';
         trainingButton.disabled = true;
 
-        fetch(`/run_training?scene=${scene}`)
+        const maxIteration = document.getElementById('maxTrainIteration').value.trim();
+
+        fetch(`/run_training?scene=${scene}&iteration=${maxIteration}`)
           .then(response => {
-            if (response.ok) {
-              trainingIcon.style.display = 'none';
-              preprocessButton.disabled = false;
-              trainingButton.disabled = false;
-              alert('Run training successfully!');
-            } else {
-              alert('Error invoking training.');
-              trainingIcon.style.display = 'none';
-              preprocessButton.disabled = false;
-              trainingButton.disabled = false;
+            if (!response.ok) {
+              throw new Error('Network response was not ok');
             }
+            return response.json(); // Parse the JSON response only if response is ok
           })
-          .catch(error => {
-            console.error('Error invoking training:', error);
-            alert('Error invoking training.');
+
+          .then(data => {
             trainingIcon.style.display = 'none';
             preprocessButton.disabled = false;
             trainingButton.disabled = false;
-          });
+            alert('Run training successfully!');
+          })
+        .catch(error => {
+          console.error('Error invoking training:', error);
+          alert('Error invoking training.');
+          trainingIcon.style.display = 'none';
+          preprocessButton.disabled = false;
+          trainingButton.disabled = false;
+        });
       }
 
     </script>

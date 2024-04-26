@@ -17,6 +17,7 @@ sudo apt install colmap
 
 sudo apt install imagemagick
 
+sudo apt install libtbb2-dev
 ```
 
 
@@ -33,9 +34,9 @@ make -j8
 ```
 
 
-### install & run gs webserivce
+### install & run webserivce
 ```
-cd gs_webservice
+cd webservice
 
 npm run build-all
 
