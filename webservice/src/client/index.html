@@ -12,7 +12,7 @@
         width: 100%; /* Adjust based on your requirements */
         height: auto; /* Adjust based on your requirements */
         display: flex; /* Use flexbox to center the image */
-        justify-content: center; /* Center horizontally */
+        justify-content: flex-start; /* Align left horizontally */
         align-items: center; /* Center vertically */
       }
 
@@ -22,9 +22,17 @@
         object-fit: contain; /* Maintain aspect ratio and fit within the content box */
       }
 
+      /* Container holding the scene names */
+      #sceneList {
+        display: flex; /* Enable flexbox layout */
+        flex-wrap: wrap; /* Allow items to wrap to the next line */
+        gap: 10px; /* Optional: Adds some space between items */
+      }
+
       /* Define styles for the selected file name */
       #sceneList a {
         font-size: 16px; /* Set the default font size */
+        white-space: nowrap; /* Prevents the text from wrapping inside the anchor */
       }
 
       /* Style for selected file */
@@ -38,6 +46,43 @@
         display: none; /* Initially hide the processing icon */
       }
     </style>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gaussian Splats Embed with Maximize</title>
+    <style>
+      #content-container {
+        display: flex; /* Enable flexbox layout */
+        align-items: stretch; /* Stretch items to fill the container vertically */
+        gap: 20px; /* Optional: Adds some space between the containers */
+      }
+      #bundle-container, #iframe-container {
+        flex: 1; /* Allow both containers to grow equally and fill available space */
+        min-width: 50%; /* Ensure each container takes at least half of the content-container width */
+      }
+
+      #iframe-container {
+        position: relative;
+        width: 50vw; /* Example of responsive width */
+        height: 60vh; /* Example of responsive height */
+      }
+
+      #playcanvas-iframe {
+        width: 100%;
+        height: 100%;
+      }
+      #maximize-btn {
+        position: absolute;
+        right: 10px;
+        top: 10px;
+        z-index: 10;
+        cursor: pointer;
+        background-color: #fff;
+        border: none;
+        padding: 5px;
+        border-radius: 5px;
+      }
+    </style>
+
   </head>
   <body>
     <h2 style="font-size: 36px; font-weight: bold; font-family: Arial, sans-serif; color:#3d0be1;">3D Reconstruction Dashboard</h2>
@@ -62,30 +107,36 @@
 
       <!-- Frame Count Input -->
       <label for="maxTrainIteration">Max Train Iteration:</label>
-      <input type="number" id="maxTrainIteration" name="maxTrainIteration" min="100" value="30000" style="margin: 10px 0;">
+      <input type="number" id="maxTrainIteration" name="maxTrainIteration" min="20" value="30000" style="margin: 10px 0;">
 
       <!-- Progress bar -->
       <progress id="progressBar" value="0" max="100" style="width: 100%; display: none;"></progress>
     </form>
+
+    <h2>Uploaded Scene List</h2>
+    <div id="sceneList"></div>
 
     <video id="videoPlayer" controls>
       Your browser does not support the video tag.
     </video>
     <div id="mediaContainer"></div>
 
-    <h2>Uploaded Scene List</h2>
-    <div id="sceneList"></div>
-
     <div>
-      <button id="loadModelButton">Load Model</button>
-      <button id="reloadPlayCanvasButton">Reload PlayCanvas</button>
+      <button id="loadObjModel">Load Obj Model</button>
+      <button id="loadGaussianSplats">Load Gaussian Splats</button>
     </div>
 
     <div id="errorMessage" style="color: red;"></div>
 
-    <script type="module" src="bundle.js"></script>
-
-    <iframe id="playcanvas-iframe" src="/render/index.html" width="800" height="600"></iframe>
+    <div id="content-container">
+      <div id="iframe-container">
+        <iframe id="playcanvas-iframe" src="/render/index.html"></iframe>
+        <button id="maximize-btn">🗖</button>
+      </div>
+      <div id="bundle-container">
+        <script type="module" src="bundle.js"></script>
+      </div> <!-- Target for bundle.js rendering -->
+    </div>
 
     <script>
       document.addEventListener('DOMContentLoaded', function() {
@@ -125,18 +176,38 @@
         });
       });
 
-      document.querySelector('#reloadPlayCanvasButton').addEventListener('click', function() {
+      document.querySelector('#loadGaussianSplats').addEventListener('click', function() {
         var selectedScene = document.querySelector('#sceneList a.selected');
         if (selectedScene) {
           var scene = selectedScene.textContent;
-          var modelPath = updateModelPathForScene(scene);
-          console.log(`getLatestModePath scene: ${scene}, modelPath: ${modelPath}`);
+          var modelPath = updateGaussianSplats(scene);
+          console.log(`getGaussianSplats scene: ${scene}, modelPath: ${modelPath}`);
           reloadPlayCanvas();
-          console.log('Reloading PlayCanvas...');
+          console.log('Reloading Gaussian Splats...');
         } else {
           alert('No scene selected.');
         }
+      });
 
+      document.getElementById('maximize-btn').addEventListener('click', function() {
+        var iframeContainer = document.getElementById('iframe-container');
+        if (iframeContainer.style.width != "100%" || iframeContainer.style.height != "100vh") {
+          // Maximize
+          iframeContainer.style.width = "100%";
+          iframeContainer.style.height = "100vh";
+          iframeContainer.style.position = "fixed";
+          iframeContainer.style.top = "0";
+          iframeContainer.style.left = "0";
+          iframeContainer.style.zIndex = "9999";
+        } else {
+          // Restore original size
+          iframeContainer.style.width = "800px";
+          iframeContainer.style.height = "600px";
+          iframeContainer.style.position = "relative";
+          iframeContainer.style.top = "initial";
+          iframeContainer.style.left = "initial";
+          iframeContainer.style.zIndex = "initial";
+        }
       });
 
       // Function to update the list of uploaded scene list
@@ -169,7 +240,7 @@
           });
       }
 
-      function updateModelPathForScene(sceneName, latestModelPath) {
+      function updateGaussianSplats(sceneName, gsPath) {
         // Get all scene elements in the sceneList
         const sceneElements = document.querySelectorAll('#sceneList a');
 
@@ -177,10 +248,10 @@
         sceneElements.forEach((sceneElement) => {
           // Check if the scene element's text content matches the given sceneName
           if (sceneElement.textContent === sceneName) {
-            sceneElement.setAttribute('data-latest-model-path', latestModelPath);
-            console.log(`Updated latestModelPath for ${sceneName}: ${latestModelPath}`);
+            sceneElement.setAttribute('data-latest-model-path', gsPath);
+            console.log(`Updated gsPath for ${sceneName}: ${gsPath}`);
 
-            fetch(`/update_model?scene=${sceneName}`)
+            fetch(`/update_gaussiansplats?scene=${sceneName}`)
               .then(response => {
                 if (!response.ok) {
                   throw new Error('Network response was not ok');

@@ -8,6 +8,7 @@ module.exports = merge(common, {
     devServer: {
         static: {
             directory: path.join(__dirname, '../../dist/client'),
+            directory: path.join(__dirname, '../../output/scenes'),
         },
         hot: true,
     },

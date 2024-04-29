@@ -20,6 +20,8 @@ class App {
         // Serve static files from the dist directory
         this.app.use(express.static(path.join(__dirname, '../../public')));
         this.app.use(express.static(path.join(__dirname, '../../output')));
+        this.app.use(express.static(path.join(__dirname, '../../output/scenes')));
+
         this.app.use(express.static(path.join(__dirname, '..')));
         this.app.use(express.static(path.join(__dirname, '../client')));
         this.app.use(express.static(path.join(__dirname, '../obj')));
@@ -281,7 +283,7 @@ class App {
         });
 
         // Custom route to invoke preprocess script
-        this.app.get('/update_model', (req, res) => {
+        this.app.get('/update_gaussiansplats', (req, res) => {
             const { scene } = req.query;
             const scenePath = path.join('scenes', String(scene))
             // Assuming the shell script is located in the scripts folder

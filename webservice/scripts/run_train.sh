@@ -40,3 +40,4 @@ echo "${latest_model_path}"
 
 ln -sf "${working_folder}/${latest_model_path}/point_cloud.ply" "${model_assets}/point_cloud.ply"
 cp -f "${working_folder}/${latest_model_path}/point_cloud.ply" "${output_path}/point_cloud.ply"
+cp -f "${working_folder}/${output}/cameras.json" "${output_path}"
