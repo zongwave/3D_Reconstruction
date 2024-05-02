@@ -139,20 +139,35 @@ class App {
         this.app.get('/update_scene_list', (req, res) => {
             const fs = require('fs');
             const path = require('path');
-            fs.readdir('scenes/', (err: NodeJS.ErrnoException | null, files: string[]) => {
+
+            // Define the directory to scan
+            const directoryPath = 'scenes/';
+
+            // Use a Set to store unique scene IDs
+            let sceneSets = new Set();
+
+            // Read the contents of the directory
+            fs.readdir(directoryPath, (err: NodeJS.ErrnoException | null, files: string[]) => {
                 if (err) {
+                    console.error("Could not list the directory.", err);
                     res.status(500).send('Unable to scan directory.');
                     return;
                 }
 
-                let sceneSets = new Set(); // Use a Set to store unique scene ID
-
                 files.forEach(file => {
-                    // Check if the item is a file
-                    if (fs.statSync(path.join('scenes/', file)).isFile()) {
-                        // Remove the file extension and add the scene to the Set
-                        const scene = file.substring(0, file.lastIndexOf('.')) || file;
-                        sceneSets.add(scene);
+                    const fullPath = path.join(directoryPath, file);
+                    try {
+                        // Check if the item is a file
+                        if (fs.statSync(fullPath).isFile()) {
+                            // Remove the file extension and add the scene to the Set
+                            const scene = file.substring(0, file.lastIndexOf('.')) || file;
+                            sceneSets.add(scene);
+                        } else if (fs.statSync(fullPath).isDirectory()) {
+                            // If the item is a directory, add the directory name to the Set
+                            sceneSets.add(file);
+                        }
+                    } catch (error) {
+                        console.error(`Error processing file/directory ${file}:`, error);
                     }
                 });
 
@@ -160,7 +175,6 @@ class App {
                 res.json([...sceneSets]);
             });
         });
-
 
         this.app.get('/get_media_info/:scenename', async (req, res) => {
             const scenename = req.params.scenename;

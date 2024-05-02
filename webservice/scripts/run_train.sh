@@ -28,16 +28,16 @@ if [ ! -f "${train_script}" ]; then
 fi
 
 # Execute the Python script with the provided scene name
-output=$(python "${train_script}" -s "${scene_name}" --iterations "${iteration_count}")
+output_log=$(python "${train_script}" -s "${scene_name}" --iterations "${iteration_count}")
 
 # Use grep or similar tools to extract the specific lines/values you're interested in
-out_folder=$(echo "$output" | grep "Output folder" | cut -d ' ' -f 3)
+train_out_folder=$(echo "$output_log" | grep "Output folder" | cut -d ' ' -f 3)
 working_folder=$(pwd)
 
-model_path="${out_folder}/point_cloud/"
+model_path="${train_out_folder}/point_cloud/"
 latest_model_path=$(find "${model_path}" -type d -name "iteration_*" | sort -V | tail -n 1)
 echo "${latest_model_path}"
 
 ln -sf "${working_folder}/${latest_model_path}/point_cloud.ply" "${model_assets}/point_cloud.ply"
 cp -f "${working_folder}/${latest_model_path}/point_cloud.ply" "${output_path}/point_cloud.ply"
-cp -f "${working_folder}/${output}/cameras.json" "${output_path}"
+cp -f "${working_folder}/${train_out_folder}/cameras.json" "${output_path}/cameras.json"
